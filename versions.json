@@ -13,20 +13,23 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.248",
+    "@inixiative/config": "0.5.260",
     "@inixiative/field-map": "0.1.1",
     "@inixiative/json-rules": "3.16.0",
     "@inixiative/permissions": "0.25.0",
-    "@inixiative/transitions": "0.9.0",
-    "@inixiative/rules-builder": "0.33.0",
+    "@inixiative/transitions": "0.10.0",
+    "@inixiative/rules-builder": "0.35.0",
     "@inixiative/prisma-map": "0.4.1",
     "@inixiative/atlas": "0.4.1",
-    "@inixiative/gloss": "0.1.1"
+    "@inixiative/gloss": "0.1.1",
+    "@inixiative/api-client": "0.2.8"
   },
   "agentic": {
-    "@inixiative/signet": "0.25.0",
+    "@inixiative/signet": "0.29.0",
+    "@inixiative/integrations": "0.2.1",
+    "@inixiative/infra": "0.1.2",
     "@inixiative/kcp": "0.2.3",
-    "@inixiative/archive": "0.34.0",
+    "@inixiative/archive": "0.35.2",
     "@inixiative/agent-session": "0.12.0",
     "@inixiative/foundry-core": "0.5.13",
     "@inixiative/foundry": "0.5.12",
@@ -35,7 +38,8 @@
   "consumers": {
     "inixiative/template": {
       "lanes": [
-        "primitives"
+        "primitives",
+        "agentic"
       ]
     },
     "inixiative/kingdom": {
@@ -51,13 +55,17 @@
       ]
     }
   },
+  "holds": {},
   "candidates": {
     "@inixiative/atlas": "0.5.1",
-    "@inixiative/json-rules": "4.6.0",
-    "@inixiative/agent-session": "0.22.3",
+    "@inixiative/json-rules": "4.9.0",
+    "@inixiative/agent-session": "0.23.1",
     "@inixiative/field-map": "0.1.2",
-    "@inixiative/archive": "0.35.0",
-    "@inixiative/permissions": "0.28.0",
-    "@inixiative/signet": "0.26.2"
+    "@inixiative/permissions": "0.30.0",
+    "@inixiative/integrations": "0.4.2",
+    "@inixiative/infra": "0.3.7",
+    "@inixiative/rules-builder": "0.36.1",
+    "@inixiative/transitions": "0.10.1",
+    "@inixiative/signet": "0.30.0"
   }
 }
