@@ -61,9 +61,9 @@ For work where the shape is not yet settled (design, taxonomy, modeling, naming,
 
 ---
 
-## 6. Premise Smell, No Cutouts, No Special Cases
+## 6. Primitives as Invariants, Premise Smell, No Cutouts, No Special Cases
 
-- **No cutouts fighting the primitive:** if a fix needs a new bypass flag, option, or mode to paper over a caller mismatch, the premise is wrong. Never add an escape hatch that violates a primitive's own invariants; express what you want through composition or fix the general rule.
+- **Treat primitives as invariants when using them:** never make cutouts around a primitive, add bypass flags/modes, or butcher it at the consumer/implementation level to paper over a caller mismatch. Once a primitive allows cutouts at the call site, its guarantees stop holding and you can no longer reason about the system. Changing a primitive is fine when it genuinely needs new capability or semantics — **only at its own level** (in the primitive itself, preserving its coherence), never as a workaround while implementing a consumer.
 - **No special cases:** a carve-out for one input is a missing general rule. Restate the case another way — if a sibling behaves differently, fix the rule.
 - **No backwards compatibility (pre-users):** make clean hard cuts. No dual-accept shims, deprecated aliases, or transitional code.
 
