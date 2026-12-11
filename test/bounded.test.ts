@@ -429,4 +429,20 @@ describe('bounded', () => {
     );
     for (const slot of checkSlotPaths(lockPath, 2)) expect(free(slot)).toBe(true);
   }, 30_000);
+
+  test('closes stdin for bounded commands so interactive prompts cannot hang checks', async () => {
+    const dir = scratch();
+    const lockPath = join(dir, 'check.lock');
+    const out = join(dir, 'stdin.txt');
+    const outcome = await runBounded(
+      [
+        'bun',
+        '-e',
+        `import { writeFileSync } from 'node:fs'; writeFileSync(${JSON.stringify(out)}, String(Boolean(process.stdin.isTTY)));`,
+      ],
+      { ...quiet, lockPath },
+    );
+    expect(outcome).toEqual({ ended: 'exited', code: 0 });
+    expect(readFileSync(out, 'utf8')).toBe('false');
+  }, 15_000);
 });

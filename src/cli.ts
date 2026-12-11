@@ -55,6 +55,10 @@ import { type Project, portsFor, projects } from './ports';
 import { checkRetiredTerms, writeRetiredTermsBaseline } from './retiredTerms';
 import { inspectStandards, resolveStandardsProfiles, syncStandards } from './standards';
 
+// Automated check/install/git spawns never inherit stdin, so a child test or tool
+// cannot hang waiting on a TTY prompt (only `npm publish` keeps stdin for OTP).
+const NON_INTERACTIVE_STDIO: ['ignore', 'inherit', 'inherit'] = ['ignore', 'inherit', 'inherit'];
+
 let commandLine: CommandLine;
 try {
   commandLine = parseCommandLine(process.argv.slice(2));
@@ -73,7 +77,7 @@ if (command === 'bounded') {
   // CI runs one check per runner under the runner's limits: the command runs as it is.
   if (process.env.CI) {
     const [file, ...args] = positionals;
-    const ran = spawnSync(file ?? '', args, { stdio: 'inherit' });
+    const ran = spawnSync(file ?? '', args, { stdio: NON_INTERACTIVE_STDIO });
     if (ran.error) {
       console.error(`✗ bounded: the command did not start: ${ran.error.message}`);
       process.exit(127);
@@ -418,7 +422,7 @@ if (command === 'train') {
     if (tooling) {
       spawnSync('bun', ['run', 'worktree:destroy', basename(path), '--force'], {
         cwd: repo,
-        stdio: 'inherit',
+        stdio: NON_INTERACTIVE_STDIO,
       });
     } else {
       git(repo, 'worktree', 'remove', '--force', path);
@@ -521,7 +525,7 @@ if (command === 'train') {
         'run',
         scripts?.['check:all'] ? 'check:all' : 'check',
       ],
-      { cwd, stdio: 'inherit' },
+      { cwd, stdio: NON_INTERACTIVE_STDIO },
     ).status;
   };
 
@@ -530,8 +534,10 @@ if (command === 'train') {
     effect(`re-lock ${checkout.name}${check ? ' and run its check' : ''}`, undefined, () => {
       // bun caches registry manifests, so a version the train just published can look missing.
       const install = (...flags: string[]) =>
-        spawnSync('bun', ['install', ...flags], { cwd: checkout.dir, stdio: 'inherit' }).status ===
-        0;
+        spawnSync('bun', ['install', ...flags], {
+          cwd: checkout.dir,
+          stdio: NON_INTERACTIVE_STDIO,
+        }).status === 0;
       if (!install() && !install('--no-cache')) {
         throw new Abort(`bun install failed in ${checkout.name}`);
       }
@@ -539,7 +545,7 @@ if (command === 'train') {
         checkout.dir,
         inspect(checkout.dir, target()).findings,
       )) {
-        spawnSync('bun', ['update', ...names], { cwd, stdio: 'inherit' });
+        spawnSync('bun', ['update', ...names], { cwd, stdio: NON_INTERACTIVE_STDIO });
       }
       if (check && runRepoCheck(checkout.dir) !== 0) {
         throw new CheckFailed(`check failed in ${checkout.name}`);
@@ -560,7 +566,10 @@ if (command === 'train') {
       if (git(checkout.dir, 'status', '--porcelain').stdout.trim() === '') return;
       git(checkout.dir, 'reset', '--quiet', '--hard', 'HEAD');
       git(checkout.dir, 'clean', '--quiet', '-fd');
-      spawnSync('bun', ['install', '--frozen-lockfile'], { cwd: checkout.dir, stdio: 'inherit' });
+      spawnSync('bun', ['install', '--frozen-lockfile'], {
+        cwd: checkout.dir,
+        stdio: NON_INTERACTIVE_STDIO,
+      });
     });
 
   /** The candidates a checkout's ranges or lockfile would move onto. */
@@ -666,7 +675,7 @@ if (command === 'train') {
     const created = tooling
       ? spawnSync('bun', ['run', 'worktree:create', defaultBranch(checkout.dir), branch], {
           cwd: checkout.dir,
-          stdio: 'inherit',
+          stdio: NON_INTERACTIVE_STDIO,
         }).status === 0 && existsSync(path)
       : git(checkout.dir, 'worktree', 'add', '--quiet', '-b', branch, path, 'HEAD').status === 0;
     if (!created) throw new Abort(`could not create ${branch} in ${checkout.name}`);
@@ -788,7 +797,7 @@ if (command === 'train') {
               const adopted =
                 spawnSync('bun', ['run', 'train:adopt'], {
                   cwd: branchCheckout.dir,
-                  stdio: 'inherit',
+                  stdio: NON_INTERACTIVE_STDIO,
                 }).status === 0;
               produced = captureOutput(branchCheckout.dir);
               const leftOut = `its output is left out; ${branch} carries the re-lock only and needs work before it merges`;
@@ -818,7 +827,7 @@ if (command === 'train') {
               : ['-m', `chore: adopt ${label}`];
             const commit = spawnSync('git', ['commit', ...message], {
               cwd: branchCheckout.dir,
-              stdio: 'inherit',
+              stdio: NON_INTERACTIVE_STDIO,
             });
             if (commit.status !== 0) {
               throw new Abort(
@@ -897,7 +906,7 @@ if (command === 'train') {
       }
       const commit = spawnSync('git', ['commit', '-m', message], {
         cwd: checkout.dir,
-        stdio: 'inherit',
+        stdio: NON_INTERACTIVE_STDIO,
       });
       if (commit.status !== 0) throw new Abort(`commit failed in ${checkout.name}`);
       return true;
@@ -932,7 +941,7 @@ if (command === 'train') {
     try {
       const pack = spawnSync('bun', ['pm', 'pack', '--destination', out], {
         cwd: memberDir,
-        stdio: 'inherit',
+        stdio: NON_INTERACTIVE_STDIO,
       });
       const tarball = readdirSync(out).find((name) => name.endsWith('.tgz'));
       if (pack.status !== 0 || !tarball) return false;
@@ -1240,7 +1249,7 @@ if (command === 'train') {
         return;
       const commit = spawnSync('git', ['commit', '-m', message], {
         cwd: packageRoot,
-        stdio: 'inherit',
+        stdio: NON_INTERACTIVE_STDIO,
       });
       if (commit.status !== 0) {
         console.error('✗ commit failed in @inixiative/config — aborting before publish');
@@ -1303,7 +1312,7 @@ if (command === 'train') {
       console.log(`  ${repoDir} (${branch})`);
   } else if (commandLine.push) {
     for (const repoDir of committed) {
-      if (spawnSync('git', ['push'], { cwd: repoDir, stdio: 'inherit' }).status !== 0) {
+      if (spawnSync('git', ['push'], { cwd: repoDir, stdio: NON_INTERACTIVE_STDIO }).status !== 0) {
         console.error(`✗ push failed in ${repoDir}`);
         process.exit(1);
       }
@@ -1312,7 +1321,7 @@ if (command === 'train') {
       for (const ref of output ? [branch, output] : [branch]) {
         const push = spawnSync('git', ['push', '-u', 'origin', ref], {
           cwd: repoDir,
-          stdio: 'inherit',
+          stdio: NON_INTERACTIVE_STDIO,
         });
         if (push.status !== 0) console.error(`✗ could not push ${ref} in ${repoDir}`);
       }
@@ -1409,7 +1418,10 @@ if (!commandLine.noInstall) {
     rmSync(join(dir, member, 'node_modules'), { recursive: true, force: true });
   }
   const install = (...extra: string[]) => {
-    if (spawnSync('bun', ['install', ...extra], { cwd: dir, stdio: 'inherit' }).status !== 0) {
+    if (
+      spawnSync('bun', ['install', ...extra], { cwd: dir, stdio: NON_INTERACTIVE_STDIO }).status !==
+      0
+    ) {
       console.error('✗ bun install failed');
       process.exit(1);
     }
@@ -1421,7 +1433,9 @@ if (!commandLine.noInstall) {
     installed = inspect(dir, manifest, presetFlag);
   }
   for (const { cwd, names } of staleUpdates(dir, installed.findings)) {
-    if (spawnSync('bun', ['update', ...names], { cwd, stdio: 'inherit' }).status !== 0) {
+    if (
+      spawnSync('bun', ['update', ...names], { cwd, stdio: NON_INTERACTIVE_STDIO }).status !== 0
+    ) {
       console.error(`✗ bun update failed in ${cwd}`);
       process.exit(1);
     }

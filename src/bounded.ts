@@ -194,7 +194,7 @@ type SpawnedAttempt = {
 const spawnBoundedAttempt = (args: readonly string[], cwd: string): SpawnedAttempt => {
   const child = spawn('sh', ['-c', WITH_WATCHER, 'sh', ...args], {
     cwd,
-    stdio: ['inherit', 'inherit', 'inherit', 'pipe', 'pipe'],
+    stdio: ['ignore', 'inherit', 'inherit', 'pipe', 'pipe'],
     detached: true,
     env: { ...process.env, [INSIDE_BOUNDED]: String(process.pid) },
   });
