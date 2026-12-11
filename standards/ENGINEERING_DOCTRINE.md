@@ -12,6 +12,18 @@ Before touching the *how* of anything non-trivial, hold the **why**: what the th
 - Re-anchor after long stretches of plumbing. Repeated *"are you sure?"* pushback means you lost the frame: stop and recover the purpose before continuing.
 - **Record the why, not just the how.** Every doc, plan, decision line, and PR states the problem it solves and the evidence or principle that chose it.
 
+### Primitives Allow for Invariance — Trace First, No Cutouts, No Parallel Copies
+
+Primitives exist so global guarantees hold across the entire system by construction. When using a primitive, **treat it as an invariant.** Two failure cases destroy invariance equally — and once invariance is broken, you can no longer reason about the system:
+
+1. **A cutout** (bypass flag, escape hatch, mode, or call-site carve-out) destroys the invariant from the *inside* — every caller now has to audit the implementation to know whether the guarantee still holds.
+2. **A parallel copy** (a second helper, auth path, lens, walk, or bespoke module doing the same job) destroys the invariant from the *outside* — there is no invariance when multiple copies exist, because later changes fix one copy and leave the other drifted.
+
+**Before claiming a primitive doesn't fit or needs a cutout:**
+- Ask yourself **why primitives allow for invariance** and what guarantee the existing primitive holds.
+- **Trace the primitives first** — read and trace how the existing primitive actually works so you understand it before you ever claim it needs a cutout or a new path.
+- Changing a primitive is fine when it genuinely needs new capability or different semantics — **only at its own level** (in the primitive itself, preserving its coherence), never by butchering or routing around it at the consumer/implementation level.
+
 ---
 
 ## 2. Decomposition by Default
@@ -63,7 +75,7 @@ For work where the shape is not yet settled (design, taxonomy, modeling, naming,
 
 ## 6. Primitives as Invariants, Premise Smell, No Cutouts, No Special Cases
 
-- **Treat primitives as invariants when using them:** never make cutouts around a primitive, add bypass flags/modes, or butcher it at the consumer/implementation level to paper over a caller mismatch. Once a primitive allows cutouts at the call site, its guarantees stop holding and you can no longer reason about the system. Changing a primitive is fine when it genuinely needs new capability or semantics — **only at its own level** (in the primitive itself, preserving its coherence), never as a workaround while implementing a consumer.
+- **Treat primitives as invariants when using them (§1):** never destroy invariance with a cutout (bypass flag/carve-out from the inside) or a parallel copy (second implementation from the outside). Ask why primitives allow for invariance and **trace the primitive first** to understand it before claiming it doesn't fit. Changing a primitive is fine when it genuinely needs new capability or semantics — **only at its own level** (in the primitive itself, preserving its coherence), never as a workaround while implementing a consumer.
 - **No special cases:** a carve-out for one input is a missing general rule. Restate the case another way — if a sibling behaves differently, fix the rule.
 - **No backwards compatibility (pre-users):** make clean hard cuts. No dual-accept shims, deprecated aliases, or transitional code.
 
