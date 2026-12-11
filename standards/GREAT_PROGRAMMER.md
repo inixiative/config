@@ -9,6 +9,15 @@ Every extra route, flag, wrapper, parallel store, or nested branch you introduce
 
 Writing code that works is table stakes. A great programmer writes the **smallest, clearest system that solves the whole problem through the primitives already in place**, so the next reader understands it in thirty seconds and cannot misuse it.
 
+### Why Primitives Allow for Invariance (Read First)
+
+Primitives exist so global guarantees hold across the entire system by construction. When using a primitive, **treat it as an invariant.** Two failure cases destroy invariance equally — and once invariance is broken, you can no longer reason about the system:
+
+1. **A cutout** (bypass flag, escape hatch, mode, or call-site carve-out) breaks the invariant from the *inside* — callers can no longer trust the guarantee without auditing the internals.
+2. **A parallel copy** (a second helper, auth path, lens, walk, or bespoke module doing the same job) breaks the invariant from the *outside* — there is no invariance when multiple copies exist, because future changes fix one copy and leave the other drifted.
+
+**Before you claim a primitive doesn't fit or needs a cutout:** ask yourself *why primitives allow for invariance*, then **trace the primitives first** to understand what they guarantee and how they work. Changing a primitive is fine when it genuinely needs new capability or semantics — **only at its own level** (in the primitive itself, with its own PR/review), never by butchering or routing around it at the consumer/implementation level.
+
 ---
 
 ## The Craft, in Principles and Tests
@@ -77,7 +86,7 @@ Before editing code on any non-trivial change (new model, schema, registry, API 
 
 ---
 
-### 5. Deep Modules, Honest Invariants, No Cutouts
+### 5. Deep Modules, Primitives as Invariants, No Cutouts
 
 > "The best modules are those that provide powerful functionality yet have simple interfaces. I use the term deep to describe such modules."
 > — **John Ousterhout**, *A Philosophy of Software Design* (2018)
@@ -85,10 +94,10 @@ Before editing code on any non-trivial change (new model, schema, registry, API 
 > "Fools ignore complexity. Pragmatists suffer it. Some can avoid it. Geniuses remove it."
 > — **Alan Perlis**, *Epigrams on Programming* (1982)
 
-Never bolt an escape hatch (a skip-check flag, clamp bypass, legacy mode, or one-off carve-out) onto a primitive to accommodate a clumsy caller. Once a primitive makes an exception to its own guarantees, every caller has to audit the implementation to know whether the invariant still holds.
+When using a primitive, **treat it as an invariant.** Neither of the two invariant-destroying moves is allowed at the consumer level: no **cutouts** (skip-check flags, clamp bypasses, legacy modes, or one-off carve-outs that break the guarantee from the inside) and no **parallel copies** (a second implementation beside the primitive that breaks the guarantee from the outside). Trace the primitive first to understand how it works and why it gives you invariance; if it genuinely needs new capability or different semantics, change it **at its own level** (in the primitive itself, with its own design review and coherent contract), never by butchering or routing around it while implementing a consumer.
 
-**Rejection test — No Special Cases, No Cutouts:**
-Does your change add a boolean flag, bypass option, or one-off carve-out to an existing primitive? Restate the requirement another way; if a sibling case behaves differently, you have a special case — fix the general rule instead.
+**Rejection test — Primitives as Invariants, Trace First:**
+Before adding a flag, bypass option, workaround, carve-out, or parallel helper: (1) have you asked why the primitive gives you invariance and traced the primitive's code to understand it? (2) Does your change punch a hole in it or duplicate it at the consumer level? If yes, stop: compose the primitive honestly as written, or open a change to the primitive at its own level so the invariant stays whole. Restate the requirement another way; if a sibling case behaves differently, you have a special case — fix the general rule instead.
 
 ---
 
