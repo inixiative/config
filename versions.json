@@ -13,14 +13,14 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.265",
+    "@inixiative/config": "0.5.266",
     "@inixiative/field-map": "0.1.1",
     "@inixiative/json-rules": "3.16.0",
     "@inixiative/permissions": "0.30.0",
     "@inixiative/transitions": "0.10.1",
     "@inixiative/rules-builder": "0.38.0",
     "@inixiative/prisma-map": "0.4.1",
-    "@inixiative/atlas": "0.4.1",
+    "@inixiative/atlas": "0.6.0",
     "@inixiative/gloss": "0.1.1",
     "@inixiative/api-client": "0.2.8"
   },
@@ -31,9 +31,9 @@
     "@inixiative/kcp": "0.3.1",
     "@inixiative/archive": "0.35.2",
     "@inixiative/agent-session": "0.23.1",
-    "@inixiative/foundry-core": "0.5.13",
+    "@inixiative/foundry-core": "0.5.26",
     "@inixiative/foundry": "0.5.12",
-    "@inixiative/foundry-acp": "0.1.7"
+    "@inixiative/foundry-acp": "0.1.12"
   },
   "consumers": {
     "inixiative/template": {
@@ -57,10 +57,11 @@
   },
   "holds": {},
   "candidates": {
-    "@inixiative/atlas": "0.6.0",
     "@inixiative/json-rules": "4.9.3",
     "@inixiative/field-map": "0.1.2",
-    "@inixiative/signet": "0.31.0",
-    "@inixiative/rules-builder": "0.39.0"
+    "@inixiative/signet": "0.32.0",
+    "@inixiative/rules-builder": "0.39.0",
+    "@inixiative/archive": "0.35.3",
+    "@inixiative/foundry": "0.5.26"
   }
 }
