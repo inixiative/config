@@ -62,7 +62,7 @@ Prefer `lodash-es` (`omit`, `pick`, `pickBy`, `omitBy`, `mapValues`, `mapKeys`, 
 
 ## 5. Errors, Validation, and No Defensive Theater
 
-- **Just throw — no Go-isms.** Never return `{ ok: true | false }` result unions alongside `*OrThrow` twins, and never make callers write `if (!verified) throw ...` when the called function owns the failure. Throw a structured domain error directly.
+- **Just throw — no Go-isms.** Never return `Error | null` / `Error | undefined`, never return `{ ok: true | false, error }` result unions alongside `*OrThrow` twins, and never make callers write `const err = fn(); if (err) throw err` when the called function owns the failure. Throw a structured domain error directly. Enforced mechanically by `inixiative-config go-style` (and `inixiative-config check`).
 - **Check once, at the entry point.** Validate at the controller, hook, or boundary entry; inner services trust their typed inputs instead of re-checking the same invariant.
 - **Let existing boundaries own their errors.** Never wrap schema validation in `safeParse` + a hand-built error when the error handler already maps validation errors, and never write manual duplicate pre-checks where a unique constraint already enforces uniqueness.
 - **A `catch` that doesn't rethrow is a bug unless it acts on the failure.** Logging and continuing hides broken state. Acting means a real state transition the caller needs (marking a row disabled, translating a library error). Cleanup goes in `finally`. Never wrap calls in `try/catch` or `.catch(log)` just to log.
