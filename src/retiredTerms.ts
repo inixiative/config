@@ -1,15 +1,6 @@
-import { spawnSync } from 'node:child_process';
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type { Finding } from './lib';
+import { fetchRepoFiles, fetchTextFile, makeRatchet } from './ratchet';
 
 /**
  * Retired terms: names and phrases the project has retired (CLAUDE.md "Dead concepts", the copy
@@ -83,8 +74,6 @@ export const RETIRED_TERMS: readonly RetiredTerm[] = [
 ];
 
 export const RETIRED_TERMS_DIR = 'scripts/ci/retired-terms';
-const ALLOW_FILE = `${RETIRED_TERMS_DIR}/allow.txt`;
-const BASELINE_FILE = `${RETIRED_TERMS_DIR}/baseline.txt`;
 
 const TEXT_FILE = /\.(md|mdx|html|astro)$/i;
 const PUBLIC_FILE = /(^|\/)README[^/]*\.md$|\.(html|astro|mdx)$/i;
@@ -95,50 +84,16 @@ const SKIPPED =
 
 export type RetiredTermHit = { path: string; line: number; term: RetiredTerm; text: string };
 
-const walk = (root: string, dir = '', out: string[] = []): string[] => {
-  for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
-    const rel = dir ? `${dir}/${entry.name}` : entry.name;
-    if (entry.isDirectory() && !SKIPPED.test(`${rel}/`)) walk(root, rel, out);
-    else if (entry.isFile()) out.push(rel);
-  }
-  return out;
-};
-
-/** A regular file's text; a symlink, directory or vanished path reads as nothing. */
-const readText = (abs: string): string | null => {
-  try {
-    return lstatSync(abs).isFile() ? readFileSync(abs, 'utf8') : null;
-  } catch {
-    return null;
-  }
-};
-
-/** Tracked files in a git checkout (ignored and generated files never ship); every file otherwise. */
-const listFiles = (root: string): string[] => {
-  if (existsSync(join(root, '.git'))) {
-    const listed = spawnSync(
-      'git',
-      ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-      {
-        cwd: root,
-        encoding: 'utf8',
-      },
-    );
-    if (listed.status === 0) return listed.stdout.split('\0').filter(Boolean);
-  }
-  return walk(root);
-};
-
 const lineOf = (text: string, index: number): number => text.slice(0, index).split('\n').length;
 
 /** Every retired term in the repo's readable text, before the allow list. */
 export const scanRetiredTerms = (root: string): RetiredTermHit[] => {
   const hits: RetiredTermHit[] = [];
-  for (const path of listFiles(root).sort()) {
-    if (SKIPPED.test(path) || path.startsWith(`${RETIRED_TERMS_DIR}/`)) continue;
+  for (const path of fetchRepoFiles(root, SKIPPED)) {
+    if (path.startsWith(`${RETIRED_TERMS_DIR}/`)) continue;
     const isManifest = /(^|\/)package\.json$/.test(path);
     if (!isManifest && !TEXT_FILE.test(path)) continue;
-    const raw = readText(join(root, path));
+    const raw = fetchTextFile(join(root, path));
     if (raw === null) continue;
     let text = raw;
     if (isManifest) {
@@ -166,147 +121,35 @@ export const scanRetiredTerms = (root: string): RetiredTermHit[] => {
   return hits;
 };
 
-const readList = (root: string, file: string): string[] => {
-  const abs = join(root, file);
-  if (!existsSync(abs)) return [];
-  return readFileSync(abs, 'utf8')
-    .split('\n')
-    .map((line) => line.trimEnd())
-    .filter((line) => line.trim() !== '' && !line.trimStart().startsWith('#'));
-};
-
-/**
- * `<term>` allows a term everywhere; `<path>\t<term>` in one file, or under a directory when the
- * path ends in `/`. For legitimate uses only (a retired-names table, an icon name); stale copy
- * belongs in the baseline until it is fixed.
- */
-const allowedBy = (lines: string[]) => {
-  const rules = lines.map((line) => {
-    const [first, second] = line.split('\t');
-    return second === undefined
-      ? { path: '', term: first.trim() }
-      : { path: first, term: second.trim() };
-  });
-  return (hit: RetiredTermHit) =>
-    rules.some(
-      (rule) =>
-        rule.term === hit.term.id &&
-        (rule.path === '' ||
-          rule.path === hit.path ||
-          (rule.path.endsWith('/') && hit.path.startsWith(rule.path))),
-    );
-};
-
-const countByKey = (hits: RetiredTermHit[]): Map<string, number> => {
-  const counts = new Map<string, number>();
-  for (const hit of hits) {
-    const key = `${hit.path}\t${hit.term.id}`;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  return counts;
-};
-
-const BASELINE_LINE = /^([^\t]+)\t([^\t]+)\t(\d+)$/;
-
-/** Entries by `<path>\t<term>`, and any line that isn't `<path>\t<term>\t<count>`. */
-const readBaseline = (root: string): { counts: Map<string, number>; malformed: string[] } => {
-  const counts = new Map<string, number>();
-  const malformed: string[] = [];
-  for (const line of readList(root, BASELINE_FILE)) {
-    const match = BASELINE_LINE.exec(line);
-    if (match) counts.set(`${match[1]}\t${match[2]}`, Number(match[3]));
-    else malformed.push(line);
-  }
-  return { counts, malformed };
-};
-
 export type RetiredTermsResult = {
   findings: Finding[];
   /** Uses outside the allow list, before the baseline. */
   hits: RetiredTermHit[];
 };
 
+const ratchet = makeRatchet<RetiredTermHit>({
+  dir: RETIRED_TERMS_DIR,
+  command: 'terms',
+  ruleLabel: 'term',
+  hitLabel: 'retired-term use',
+  staleVerb: 'uses',
+  fixHint: 'fix the copy and shrink the baseline',
+  baselineIntro: 'Retired-term uses that predate the rule: reported, not failed',
+  scan: scanRetiredTerms,
+  ruleOf: (hit) => hit.term.id,
+  formatHit: (hit) =>
+    `retired term in ${hit.path}:${hit.line}: "${hit.text}" (${hit.term.id}) → ${hit.term.instead}`,
+});
+
 /**
  * Fails on a retired term the baseline doesn't cover, and on a baseline entry whose uses dropped
  * (lower or delete it), so the baseline only shrinks. Baselined uses are one warning.
  */
-export const checkRetiredTerms = (root: string): RetiredTermsResult => {
-  const allowed = allowedBy(readList(root, ALLOW_FILE));
-  const hits = scanRetiredTerms(root).filter((hit) => !allowed(hit));
-  const counts = countByKey(hits);
-  const { counts: baseline, malformed } = readBaseline(root);
-  const findings: Finding[] = malformed.map((line) => ({
-    level: 'error',
-    message: `${BASELINE_FILE}: "${line}" is not <path>\\t<term>\\t<count> → rewrite it with terms --write-baseline`,
-  }));
-
-  for (const [key, count] of counts) {
-    const known = baseline.get(key) ?? 0;
-    if (count <= known) continue;
-    const fresh = hits.filter((hit) => `${hit.path}\t${hit.term.id}` === key).slice(known);
-    for (const hit of fresh) {
-      findings.push({
-        level: 'error',
-        message: `retired term in ${hit.path}:${hit.line}: "${hit.text}" (${hit.term.id}) → ${hit.term.instead}`,
-      });
-    }
-  }
-  for (const [key, known] of baseline) {
-    const count = counts.get(key) ?? 0;
-    if (count >= known) continue;
-    const [path, term] = key.split('\t');
-    findings.push({
-      level: 'error',
-      message:
-        count === 0
-          ? `${BASELINE_FILE}: ${path} no longer uses ${term} → delete its line`
-          : `${BASELINE_FILE}: ${path} uses ${term} ${count}× now, not ${known} → lower its count`,
-    });
-  }
-  const baselined = [...counts].reduce(
-    (sum, [key, count]) => sum + Math.min(count, baseline.get(key) ?? 0),
-    0,
-  );
-  if (baselined > 0) {
-    findings.push({
-      level: 'warn',
-      message: `${baselined} retired-term use${baselined === 1 ? '' : 's'} in ${BASELINE_FILE} (not blocking; fix the copy and shrink the baseline)`,
-    });
-  }
-  return { findings, hits };
-};
+export const checkRetiredTerms = (root: string): RetiredTermsResult => ratchet.check(root);
 
 /**
  * Writes the baseline from today's uses. Only when there is none yet, or when it only shrinks:
  * a new use is fixed (or, if legitimate, allowed), never baselined.
  */
-export const writeRetiredTermsBaseline = (root: string): { written: number; refused: string[] } => {
-  const allowed = allowedBy(readList(root, ALLOW_FILE));
-  const counts = countByKey(scanRetiredTerms(root).filter((hit) => !allowed(hit)));
-  const path = join(root, BASELINE_FILE);
-  if (existsSync(path)) {
-    const { counts: baseline } = readBaseline(root);
-    const refused = [...counts]
-      .filter(([key, count]) => count > (baseline.get(key) ?? 0))
-      .map(
-        ([key, count]) =>
-          `${key.replace('\t', ' ')} ${count}× (baseline ${baseline.get(key) ?? 0})`,
-      );
-    if (refused.length > 0) return { written: 0, refused };
-  }
-  const header = [
-    '# Retired-term uses that predate the rule: reported, not failed (@inixiative/config check).',
-    '# One per line: <path>\\t<term>\\t<count>. Fix the copy and lower or delete its line.',
-    '# Rewrite after fixing: inixiative-config terms --write-baseline (it refuses to grow).',
-  ];
-  const lines = [...counts]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, n]) => `${key}\t${n}`);
-  if (lines.length === 0) {
-    rmSync(path, { force: true });
-    return { written: 0, refused: [] };
-  }
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, `${[...header, ...lines].join('\n')}\n`);
-  return { written: lines.length, refused: [] };
-};
+export const writeRetiredTermsBaseline = (root: string): { written: number; refused: string[] } =>
+  ratchet.writeBaseline(root);
