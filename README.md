@@ -81,6 +81,7 @@ bunx @inixiative/config scan  [root] [--lane=primitives|agentic]
 bunx @inixiative/config train [root] [--lane=primitives|agentic] [--push] [--dry-run] [--adopt-check-timeout=<seconds>]
 bunx @inixiative/config ports [project]
 bunx @inixiative/config terms [dir] [--write-baseline]
+bunx @inixiative/config go-style [dir] [--write-baseline]
 bunx @inixiative/config bounded [--minutes=40] [--memory-gb=12] [--wait-minutes=240] -- <command…>
 ```
 
@@ -130,6 +131,18 @@ Per repo, in `scripts/ci/retired-terms/` (the same shape as template's doc-fresh
 
 - `allow.txt` for legitimate uses: `<term>` allows it everywhere, `<path>\t<term>` in one file, or under a directory when the path ends in `/` (a retired-names table, a history doc). Stale copy never goes here.
 - `baseline.txt` for uses that predate the rule, `<path>\t<term>\t<count>`: reported as one warning, not failed. A use beyond the count fails, and so does a count that dropped (lower or delete the line), so the baseline only shrinks. `terms --write-baseline` writes it when there is none, and later only to shrink it: it refuses to add a use.
+
+### Go-style errors
+
+`check` also runs the **go-style-errors** rule (alone: `go-style`), which enforces `standards/CODE_STYLE.md` §5 mechanically across non-test TypeScript source (`*.ts`, `*.tsx`; tests, benches, examples, evals, fixtures, generated code and `.d.ts` files are skipped). It parses each file with the target repo's `typescript` compiler and flags three Go-style error patterns:
+
+| Rule | Flags | Use instead |
+| --- | --- | --- |
+| `error-return` | functions returning `Error \| null` / `Error \| undefined` (explicit type, `Promise<...>`, or returning `new *Error(...)` alongside `null`/`undefined`) | throw the error directly |
+| `error-rethrow` | `const err = fn(...); if (err) throw err` (or `err !== null` / `err !== undefined`) | have the called function throw directly |
+| `ok-error-union` | functions or type aliases returning `{ ok: true, ... } \| { ok: false, error/errors: ... }` (excluding `validate*` / `Validation*`) | return the value directly and throw on failure |
+
+Per repo, `scripts/ci/go-style-errors/` uses the same `allow.txt` and shrinking `baseline.txt` (`go-style --write-baseline`) ratchet as `retired-terms`. The scan is syntactic (no typechecker): non-`Error` types named `*Error` or wire envelopes that legitimately use `{ ok: true } | { ok: false, error }` belong in `allow.txt`, and classes not ending in `Error` are caught via `error-rethrow` at their call sites. Repos not using `lib-ci.yml` can invoke `bunx inixiative-config go-style .` from their own CI rules.
 
 ### standards
 
@@ -225,7 +238,7 @@ jobs:
     uses: inixiative/config/.github/workflows/lib-ci.yml@main
 ```
 
-`lib-ci.yml` pins bun from `.bun-version`, optionally restores and saves one cache (inputs `cache-path` and `cache-key`, for a fixture a suite downloads; off when `cache-path` is empty), installs with `--frozen-lockfile` (kills the stale-lockfile class), runs `inixiative-config check .` (retired terms included), then the repo's own `bun run check`. A repo that doesn't use `lib-ci.yml` (template, Kingdom, Oracle, agent-session, gloss, Tribe) adopts the retired-terms rule by running `bunx inixiative-config terms .` from its own CI rules (template: a `scripts/ci/rules/retired-terms.sh` beside `doc-freshness.sh`).
+`lib-ci.yml` pins bun from `.bun-version`, optionally restores and saves one cache (inputs `cache-path` and `cache-key`, for a fixture a suite downloads; off when `cache-path` is empty), installs with `--frozen-lockfile` (kills the stale-lockfile class), runs `inixiative-config check .` (retired terms and Go-style errors included), then the repo's own `bun run check`. A repo that doesn't use `lib-ci.yml` (template, Kingdom, Oracle, agent-session, gloss, Tribe) adopts the retired-terms and go-style-errors rules by running `bunx inixiative-config terms .` / `bunx inixiative-config go-style .` from its own CI rules.
 
 ## Release flow
 

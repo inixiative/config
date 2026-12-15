@@ -9,6 +9,7 @@ export const COMMANDS = [
   'train',
   'ports',
   'terms',
+  'go-style',
   'bounded',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
@@ -28,6 +29,7 @@ const OPTIONS = {
   train: { lane, push: flag, 'dry-run': flag, 'adopt-check-timeout': { type: 'string' } },
   ports: {},
   terms: { 'write-baseline': flag },
+  'go-style': { 'write-baseline': flag },
   bounded: {
     minutes: { type: 'string' },
     'memory-gb': { type: 'string' },
