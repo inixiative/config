@@ -1,6 +1,6 @@
 ---
 name: review-subtractor
-description: Part 2 of the `adversarials` 4-pass review suite. Use whenever asked to run "adversarials", before coding (on a 10-line prose/diagram plan), before merge (on the full outgoing diff), and after every architectural or refactor round before pushing. Operates under an explicit 30-50% deletion mandate to collapse excess surface area into existing primitives, sweep stale/superseded plumbing across the whole touched subsystem, and reassess whether every surviving part still needs to exist.
+description: Part 2 of the `adversarials` 5-pass review suite. Use whenever asked to run "adversarials", before coding (on a 10-line prose/diagram plan), before merge (on the full outgoing diff), and after every architectural or refactor round before pushing. Operates under an explicit 30-50% deletion mandate to collapse excess surface area into existing primitives, sweep stale/superseded plumbing across the whole touched subsystem, and reassess whether every surviving part still needs to exist.
 ---
 
 # Architectural Subtractor Review

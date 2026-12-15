@@ -83,12 +83,13 @@ For work where the shape is not yet settled (design, taxonomy, modeling, naming,
 
 ## 7. Review Team Before Anything Lands (`adversarials`)
 
-When asked to run **`adversarials`** — and before reporting or merging any non-trivial change — run all **four independent review passes** (separate agents/mandates; see `.claude/skills/inixiative-review-*/`):
+When asked to run **`adversarials`** — and before reporting or merging any non-trivial change — run all **five independent review passes** (separate agents/mandates; see `.claude/skills/inixiative-review-*/`):
 
 1. **Base Correctness, Security & Style Consistency (`review-adversarial`)** — break correctness, security, tenant boundaries, races, data loss, contracts, style consistency (`CODE_STYLE.md`), and flag superseded/stale fallback paths for deletion rather than hardening them. Distinguish real defects from explicitly requested product behavior.
 2. **Architectural Subtractor & Stale Plumbing (`review-subtractor`)** — explicit 30–50% deletion mandate plus a mandatory stale-plumbing & surviving-parts reassessment, run **before coding** (on the 10-line prose/diagram plan), **before merge**, and **after every architectural or refactor round before pushing**.
 3. **Full-Package Duplication Audit (`review-dedupe`)** — whole package, lower-level libraries, and sibling repos.
 4. **Vocabulary & Naming Consistency (`review-naming`)** — against [NAMING_VOCABULARY.md](NAMING_VOCABULARY.md), library `VERBS.md`, retired terms, and **within-diff synonym drift** (one exact term per concept across code, tests, and docs).
+5. **Cutouts & Primitive Invariance (`review-cutouts`)** — reviewer first explains in its own words why cutouts and parallel copies break global invariance, then audits the diff and touched boundaries for any cutout introduced or deepened.
 
 Paired workflow gates:
 - **Plan & Bridge Review (`review-plan`)** — before coding on semantic/architectural changes (including symmetrical premise falsification when a design assumption is questioned).

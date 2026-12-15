@@ -1,6 +1,6 @@
 ---
 name: review-adversarial
-description: Part 1 of the `adversarials` 4-pass review suite. Use whenever asked to run "adversarials" or before acting, reporting, or merging any plan, spec, fixture set, eval result, or outgoing code diff. Tries to break correctness, security, auth/tenant boundaries, concurrency, data integrity, API/schema contracts, and style consistency — returning reproduced findings and an APPROVE or REQUEST_CHANGES verdict.
+description: Part 1 of the `adversarials` 5-pass review suite. Use whenever asked to run "adversarials" or before acting, reporting, or merging any plan, spec, fixture set, eval result, or outgoing code diff. Tries to break correctness, security, auth/tenant boundaries, concurrency, data integrity, API/schema contracts, and style consistency — returning reproduced findings and an APPROVE or REQUEST_CHANGES verdict.
 ---
 
 # Adversarial Review (Correctness, Security & Style Consistency)
