@@ -32,11 +32,12 @@ const INSTEAD: Record<GoStyleErrorRuleId, string> = {
 const fetchTypeScript = (root: string): typeof TS => {
   for (const anchor of [resolve(root, 'package.json'), import.meta.url]) {
     try {
-      return createRequire(anchor)('typescript') as typeof TS;
+      const candidate = createRequire(anchor)('typescript') as Partial<typeof TS> | undefined;
+      if (typeof candidate?.createSourceFile === 'function') return candidate as typeof TS;
     } catch {}
   }
   throw new Error(
-    'typescript is required for go-style-errors checks; install typescript in the target repo or workspace',
+    'typescript (>=6.0 with compiler API) is required for go-style-errors checks; install typescript in the target repo or workspace',
   );
 };
 

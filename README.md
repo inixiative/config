@@ -142,7 +142,7 @@ Per repo, in `scripts/ci/retired-terms/` (the same shape as template's doc-fresh
 | `error-rethrow` | `const err = fn(...); if (err) throw err` (or `err !== null` / `err !== undefined`) | have the called function throw directly |
 | `ok-error-union` | functions or type aliases returning `{ ok: true, ... } \| { ok: false, error/errors: ... }` (excluding `validate*` / `Validation*`) | return the value directly and throw on failure |
 
-Per repo, `scripts/ci/go-style-errors/` uses the same `allow.txt` and shrinking `baseline.txt` (`go-style --write-baseline`) ratchet as `retired-terms`. Repos not using `lib-ci.yml` can invoke `bunx inixiative-config go-style .` from their own CI rules.
+Per repo, `scripts/ci/go-style-errors/` uses the same `allow.txt` and shrinking `baseline.txt` (`go-style --write-baseline`) ratchet as `retired-terms`. The scan is syntactic (no typechecker): non-`Error` types named `*Error` or wire envelopes that legitimately use `{ ok: true } | { ok: false, error }` belong in `allow.txt`, and classes not ending in `Error` are caught via `error-rethrow` at their call sites. Repos not using `lib-ci.yml` can invoke `bunx inixiative-config go-style .` from their own CI rules.
 
 ### standards
 

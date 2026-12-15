@@ -144,6 +144,23 @@ describe('go-style errors: pass', () => {
     expect(scanGoStyleErrors(dir)).toEqual([]);
   });
 
+  test('falls back to config typescript when target repo has a typescript package without compiler API (e.g. TS 7)', () => {
+    const dir = createTempRepo({
+      'package.json': JSON.stringify({ name: 'stub-ts7-repo' }),
+      'node_modules/typescript/package.json': JSON.stringify({
+        name: 'typescript',
+        version: '7.0.2',
+        main: 'index.js',
+      }),
+      'node_modules/typescript/index.js': 'module.exports = {};\n',
+      'src/a.ts': 'export const f = (): Error | null => null;\n',
+    });
+
+    expect(errors(dir)).toEqual([
+      expect.stringContaining('src/a.ts:1: f returns Error | null (error-return)'),
+    ]);
+  });
+
   test('allow list covers a file and a directory', () => {
     const dir = createTempRepo({
       'src/a.ts': 'export const f = (): Error | null => null;\n',
