@@ -56,8 +56,9 @@ Before adding a function, field, parameter, table, route, store, or module, sear
 
 The error runs in **both** directions:
 
-- **Overbuild (scope invention) — cut it:** extra fields "in case we need them later", wrappers around single-call sites, defensive try/catch that cannot act on the error, backwards-compat shims, dead barrels, redundant comments.
+- **Overbuild (scope invention) — cut it:** extra fields "in case we need them later", wrappers around single-call sites, defensive `try/catch` that cannot act on the error, backwards-compat shims, dead barrels, redundant comments.
 - **Underbuild (trimming real completion) — finish it:** when the task IS "build primitive X", build what makes X complete and usable (configuration, testability, version awareness, shared abstraction) rather than shipping a stub that forces a v2 next week.
+- **Defer code, keep seams open:** not building a future feature today does not mean pouring concrete over shared or template seams (rigid enums, restrictive allowlists, or caller-local invariants) that foreclose obvious extensions.
 - **Tiebreaker:** foundations (`packages/shared`, core primitives, `@inixiative/*` libraries) lean build-complete; feature code leans trim. Real judgment calls in either direction are surfaced to the user, never decided silently.
 
 ---
@@ -89,7 +90,7 @@ When asked to run **`adversarials`** — and before reporting or merging any non
 2. **Architectural Subtractor & Stale Plumbing (`review-subtractor`)** — explicit 30–50% deletion mandate plus a mandatory stale-plumbing & surviving-parts reassessment, run **before coding** (on the 10-line prose/diagram plan), **before merge**, and **after every architectural or refactor round before pushing**.
 3. **Full-Package Duplication Audit (`review-dedupe`)** — whole package, lower-level libraries, and sibling repos.
 4. **Vocabulary & Naming Consistency (`review-naming`)** — against [NAMING_VOCABULARY.md](NAMING_VOCABULARY.md), library `VERBS.md`, retired terms, and **within-diff synonym drift** (one exact term per concept across code, tests, and docs).
-5. **Cutouts & Primitive Invariance (`review-cutouts`)** — reviewer first explains in its own words why cutouts and parallel copies break global invariance, then audits the diff and touched boundaries for any cutout introduced or deepened.
+5. **Cutouts & Internal Coherence (`review-cutouts`)** — reviewer first explains in its own words why cutouts and parallel copies break global invariance, then audits the diff and touched boundaries for cutouts, parallel copies, local `try/catch` rot, wrong-layer caller invariants, and premature door-closing on shared seams.
 
 Paired workflow gates:
 - **Plan & Bridge Review (`review-plan`)** — before coding on semantic/architectural changes (including symmetrical premise falsification when a design assumption is questioned).

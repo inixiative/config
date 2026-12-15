@@ -67,8 +67,10 @@ Open any file you wrote. Can another engineer understand every branch, every err
 
 Two concepts that change for different reasons, have different lifecycles, or belong to different owners do not belong in one table, one flag, or one function — even if merging them saves ten lines today. Conversely, one concept split across two parallel paths (two auth checks, two rate limiters, two JWT signers) guarantees they will drift apart and fail silently.
 
-**Rejection test — One Concept, One Place:**
-Trace a single rule or invariant across your change. Does it live in **one** structural place (the schema, the boundary, or the owning primitive), or is it re-checked or re-implemented in multiple callers? One concept in two places is a bug waiting to happen.
+Internal coherence is the goal, not local cleverness. Local `try/catch` blocks masking races or boundary errors and invariants enforced in individual callers instead of the owning hook, error boundary, lock, or schema create opaque seams that break global reasonability — forcing the next caller to stack another defensive workaround on top. On shared or template seams, defer speculative code without pouring concrete over the seam (rigid enums or restrictive allowlists that foreclose obvious extensions).
+
+**Rejection test — One Concept, One Place (The 3rd-Caller & `try/catch` Check):**
+Trace every rule, invariant, and `try/catch` in your change. Does each invariant live in **one** structural place (schema, DB hook, error boundary, lock, or owning primitive) so that a third route or writer added in six months enforces it automatically without reading this PR? If a `try/catch` hides a race or maps an error the boundary should own, delete it and fix the owning layer.
 
 ---
 

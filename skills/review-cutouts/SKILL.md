@@ -1,9 +1,9 @@
 ---
 name: review-cutouts
-description: Part 5 of the `adversarials` 5-pass review suite. Use whenever asked to run "adversarials", before reporting or merging any non-trivial diff, and after architectural changes. Forces the reviewer to first articulate in its own words why cutouts and parallel copies destroy global invariance, then audits the diff and touched boundaries for any cutout introduced or deepened.
+description: Part 5 of the `adversarials` 5-pass review suite. Use whenever asked to run "adversarials", before reporting or merging any non-trivial diff, and after architectural changes. Forces the reviewer to first articulate in its own words why cutouts and parallel copies destroy global invariance, then audits the diff and touched boundaries for cutouts, local `try/catch` rot, wrong-layer caller invariants, and premature door-closing on shared seams.
 ---
 
-# Cutouts & Primitive Invariance Review
+# Cutouts & Internal Coherence Review
 
 ## Mandatory Step 0 — Answer First (Before Reading Any Diff)
 
@@ -26,6 +26,8 @@ Hunt specifically for:
 5. **Silent skips and inconsistent enforcement:** a guard applied on two of four paths (e.g., list/search but not direct read), a fallback that turns a missing/corrupt input into an empty default, or a lookup table whose missing entry skips a check instead of failing closed.
 6. **Parallel copies:** a second input parser, error mapper, token resolver, registry, or filter living beside an existing primitive.
 7. **Premise smell:** when a cutout exists because a primitive lacks a real concept (e.g., "which auth identity an operation runs as"), name the missing primitive concept rather than accepting the `if` branch.
+8. **Local `try/catch` and defensive-code rot:** inspect every `try/catch` and fallback added in the diff — if it hides a race, maps an error the error boundary should own, or catches/rethrows without a real boundary action, flag it to delete and fix the owning layer (error boundary, lock, transition, hook). Local `try/catch` blocks create opaque seams that force the next caller to stack more defensive code.
+9. **Wrong-layer invariants & premature door-closing:** flag any invariant enforced in individual services/controllers that silently breaks if a 3rd caller is added without reading this PR (belongs in a DB hook, schema, lock, or boundary), and any rigid enum or restrictive allowlist on a shared/template seam that forecloses obvious extensions when deferring speculative code is enough.
 
 ## Classification
 
