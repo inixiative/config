@@ -1,6 +1,6 @@
 ---
 name: cleanup-scan
-description: Use after finishing a piece of work and before pushing it (the cleanupScanGate hook refuses `git push` until this has run on HEAD). Orchestrates the full `adversarials` 4-pass review suite (duplication, naming/vocabulary, correctness/security/style, architectural subtractor) plus recurring feedback checks, in-flight collision checks, doctrine drift, template parity, and leftovers, fixes what it finds, then records the scan.
+description: Use after finishing a piece of work and before pushing it (the cleanupScanGate hook refuses `git push` until this has run on HEAD). Orchestrates the full `adversarials` 5-pass review suite (duplication, naming/vocabulary, correctness/security/style, architectural subtractor, cutouts & primitive invariance) plus recurring feedback checks, in-flight collision checks, doctrine drift, template parity, and leftovers, fixes what it finds, then records the scan.
 ---
 
 # Cleanup Scan
@@ -44,6 +44,10 @@ Distinct from §1 (code-level duplicates) and §3 (correctness/security/style): 
 - **Primitive absorption:** for every new file, route, column, store, flag, or wrapper, ask: *can an existing primitive in this repo or its core libraries absorb this directly?*
 - **Fresh-eyes rebuild:** ignore sunk cost from earlier iterations; cut any layer that only exists to patch an earlier design turn.
 - **Cutout elimination:** reject bypass options or escape hatches bolted onto a primitive to accommodate a clumsy caller; fix the general rule instead.
+
+## 3.6. Cutouts & Internal Coherence (`review-cutouts`)
+
+A separate agent first explains in its own words why cutouts and parallel copies break global invariance, then audits the full outgoing diff and touched boundaries for any cutout or coherence rot introduced or deepened: provider/operation special-cases around generic primitives, hand-rolled wrappers bypassing builders, policy hard-coded outside rule/lens syntax, silent skips, parallel copies, local `try/catch` blocks hiding races or boundary errors, invariants enforced in callers instead of the owning hook/schema/lock/boundary, or rigid enums/allowlists closing shared seams prematurely (`docs/standards/ENGINEERING_DOCTRINE.md` §4, §6; `docs/standards/GREAT_PROGRAMMER.md` Principles 3, 5). Fix at the owning layer — never harden a cutout.
 
 ## 4. The reviews asked for most
 

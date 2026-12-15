@@ -50,6 +50,7 @@ export const UNIVERSAL_SKILLS = [
   'no-slop-writing',
   'reflecting-without-flinching',
   'review-adversarial',
+  'review-cutouts',
   'review-dedupe',
   'review-naming',
   'review-plan',

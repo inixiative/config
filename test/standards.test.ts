@@ -147,6 +147,9 @@ describe('syncStandards and unused cleanup', () => {
       expect(
         existsSync(join(dir, SKILLS_DIR, `${SKILL_PREFIX}review-subtractor`, 'SKILL.md')),
       ).toBe(true);
+      expect(existsSync(join(dir, SKILLS_DIR, `${SKILL_PREFIX}review-cutouts`, 'SKILL.md'))).toBe(
+        true,
+      );
       expect(existsSync(localSkill)).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -280,6 +283,7 @@ describe('inspectStandards drift detection, prepare hook, and CLI end-to-end', (
 
       expect(resolvedSkillNames([])).toContain('worktrees');
       expect(resolvedSkillNames([])).toContain('review-subtractor');
+      expect(resolvedSkillNames([])).toContain('review-cutouts');
 
       // Run STANDARDS_PREPARE with a Bun-only PATH (no node):
       // 1) In a non-git dir -> exits 0 and writes nothing.

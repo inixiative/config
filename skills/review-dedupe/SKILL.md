@@ -1,6 +1,6 @@
 ---
 name: review-dedupe
-description: Part 3 of the `adversarials` 4-pass review suite. Use whenever asked to run "adversarials" or before reporting non-trivial work or publishing any package. Runs a full-package and cross-repo duplication audit by building a concept inventory across the whole repo, lower-level libraries, and sibling repos first — requiring an actual run before accepting any "it doesn't fit" claim.
+description: Part 3 of the `adversarials` 5-pass review suite. Use whenever asked to run "adversarials" or before reporting non-trivial work or publishing any package. Runs a full-package and cross-repo duplication audit by building a concept inventory across the whole repo, lower-level libraries, and sibling repos first — requiring an actual run before accepting any "it doesn't fit" claim.
 ---
 
 # Full-Package & Cross-Repo Duplication Audit

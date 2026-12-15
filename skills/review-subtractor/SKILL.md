@@ -1,6 +1,6 @@
 ---
 name: review-subtractor
-description: Part 2 of the `adversarials` 4-pass review suite. Use whenever asked to run "adversarials", before coding (on a 10-line prose/diagram plan), before merge (on the full outgoing diff), and after every architectural or refactor round before pushing. Operates under an explicit 30-50% deletion mandate to collapse excess surface area into existing primitives, sweep stale/superseded plumbing across the whole touched subsystem, and reassess whether every surviving part still needs to exist.
+description: Part 2 of the `adversarials` 5-pass review suite. Use whenever asked to run "adversarials", before coding (on a 10-line prose/diagram plan), before merge (on the full outgoing diff), and after every architectural or refactor round before pushing. Operates under an explicit 30-50% deletion mandate to collapse excess surface area into existing primitives, sweep stale/superseded plumbing across the whole touched subsystem, and reassess whether every surviving part still needs to exist.
 ---
 
 # Architectural Subtractor Review
@@ -39,6 +39,7 @@ For every new module, route, table/column, store, flag, option, or wrapper:
 
 - **Never rubber-stamp.** Even on a clean diff, list the top 2–3 pieces (new or surviving) you tried to delete and why each survived (or didn't).
 - **Show the collapsed shape.** Whenever proposing a deletion or collapse, state in 2–4 lines how the existing primitive or new invariant handles the case without losing any requirement.
+- **Cut speculative machinery, not open seams.** Defer unasked-for code and layers, but never pour concrete over a flexible shared/template seam (e.g., locking an extensible string into a rigid enum or tightening a denylist into a restrictive allowlist) in the name of YAGNI.
 
 ## Output Format
 

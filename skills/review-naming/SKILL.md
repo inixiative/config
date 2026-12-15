@@ -1,6 +1,6 @@
 ---
 name: review-naming
-description: Part 4 of the `adversarials` 4-pass review suite. Use whenever asked to run "adversarials" or before pushing or publishing. Audits every file name, type, function, variable, schema field, route, export, test title, and doc term against docs/standards/NAMING_VOCABULARY.md, repo-local NAMING.md, library docs/VERBS.md, and retired terms — explicitly hunting within-diff synonym drift so one concept has one exact name everywhere.
+description: Part 4 of the `adversarials` 5-pass review suite. Use whenever asked to run "adversarials" or before pushing or publishing. Audits every file name, type, function, variable, schema field, route, export, test title, and doc term against docs/standards/NAMING_VOCABULARY.md, repo-local NAMING.md, library docs/VERBS.md, and retired terms — explicitly hunting within-diff synonym drift so one concept has one exact name everywhere.
 ---
 
 # Vocabulary & Naming Consistency Review
