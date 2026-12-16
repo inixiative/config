@@ -1,8 +1,8 @@
-import { createRequire } from 'node:module';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import type * as TS from 'typescript';
 import type { Finding } from './lib';
 import { fetchRepoFiles, fetchTextFile, makeRatchet } from './ratchet';
+import { fetchTypeScript } from './tsCompiler';
 
 type GoStyleErrorRuleId = 'error-return' | 'error-rethrow' | 'ok-error-union';
 
@@ -27,18 +27,6 @@ const INSTEAD: Record<GoStyleErrorRuleId, string> = {
     'have the called function throw directly instead of returning an error for the caller to rethrow',
   'ok-error-union':
     'return the success value directly and throw on failure instead of returning { ok: true } | { ok: false, error }',
-};
-
-const fetchTypeScript = (root: string): typeof TS => {
-  for (const anchor of [resolve(root, 'package.json'), import.meta.url]) {
-    try {
-      const candidate = createRequire(anchor)('typescript') as Partial<typeof TS> | undefined;
-      if (typeof candidate?.createSourceFile === 'function') return candidate as typeof TS;
-    } catch {}
-  }
-  throw new Error(
-    'typescript (>=6.0 with compiler API) is required for go-style-errors checks; install typescript in the target repo or workspace',
-  );
 };
 
 const isErrorName = (name: string): boolean => /Error$/.test(name);
@@ -471,7 +459,7 @@ export const scanGoStyleErrors = (root: string): GoStyleErrorHit[] => {
   );
   if (files.length === 0) return [];
 
-  const ts = fetchTypeScript(root);
+  const ts = fetchTypeScript(root, 'go-style-errors');
   const scanFile = makeSourceScanner(ts);
   const hits: GoStyleErrorHit[] = [];
   for (const path of files) {

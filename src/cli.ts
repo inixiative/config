@@ -54,6 +54,7 @@ import {
 } from './lib';
 import { type Project, portsFor, projects } from './ports';
 import { checkRetiredTerms, writeRetiredTermsBaseline } from './retiredTerms';
+import { checkSeparatedKeys, writeSeparatedKeysBaseline } from './separatedKeys';
 import { inspectStandards, resolveStandardsProfiles, syncStandards } from './standards';
 
 // Automated check/install/git spawns never inherit stdin, so a child test or tool
@@ -205,6 +206,7 @@ if (command === 'check') {
       ...standardsFindingsFor(dir),
       ...checkRetiredTerms(dir).findings,
       ...checkGoStyleErrors(dir).findings,
+      ...checkSeparatedKeys(dir).findings,
     ]) > 0
       ? 1
       : 0,
@@ -254,11 +256,17 @@ if (command === 'standards') {
   process.exit(0);
 }
 
-if (command === 'terms' || command === 'go-style') {
+if (command === 'terms' || command === 'go-style' || command === 'separated-keys') {
   const ratchet =
     command === 'terms'
       ? { check: checkRetiredTerms, writeBaseline: writeRetiredTermsBaseline, noun: 'uses' }
-      : { check: checkGoStyleErrors, writeBaseline: writeGoStyleErrorsBaseline, noun: 'hits' };
+      : command === 'go-style'
+        ? { check: checkGoStyleErrors, writeBaseline: writeGoStyleErrorsBaseline, noun: 'hits' }
+        : {
+            check: checkSeparatedKeys,
+            writeBaseline: writeSeparatedKeysBaseline,
+            noun: 'hits',
+          };
   if (commandLine.writeBaseline) {
     const { written, refused } = ratchet.writeBaseline(dir);
     if (refused.length > 0) {
@@ -1301,17 +1309,23 @@ if (command === 'train') {
   // A repo this run moved (main committed, or a fresh adoption) is on the whole target, so every
   // other train branch in it is superseded.
   const moved = [...new Set([...committed, ...adoptionBranches.map((entry) => entry.dir)])];
-  const keep = new Set(
-    adoptionBranches.flatMap((entry) =>
-      [entry.branch, entry.output].flatMap((branch) => (branch ? [`${entry.dir}\0${branch}`] : [])),
-    ),
-  );
+  const keepByRepo = new Map<string, Set<string>>();
+  for (const entry of adoptionBranches) {
+    let kept = keepByRepo.get(entry.dir);
+    if (!kept) {
+      kept = new Set();
+      keepByRepo.set(entry.dir, kept);
+    }
+    kept.add(entry.branch);
+    if (entry.output) kept.add(entry.output);
+  }
   const superseded = (repoDir: string) => {
+    const kept = keepByRepo.get(repoDir);
     const refs = (prefix: string) =>
       git(repoDir, 'for-each-ref', '--format=%(refname:short)', prefix)
         .stdout.split('\n')
         .map((ref) => ref.trim().replace(/^origin\//, ''))
-        .filter((branch) => branch.startsWith('train/') && !keep.has(`${repoDir}\0${branch}`));
+        .filter((branch) => branch.startsWith('train/') && !kept?.has(branch));
     return { local: refs('refs/heads/train/'), remote: refs('refs/remotes/origin/train/') };
   };
 

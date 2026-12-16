@@ -10,6 +10,7 @@ export const COMMANDS = [
   'ports',
   'terms',
   'go-style',
+  'separated-keys',
   'bounded',
 ] as const;
 export type Command = (typeof COMMANDS)[number];
@@ -30,6 +31,7 @@ const OPTIONS = {
   ports: {},
   terms: { 'write-baseline': flag },
   'go-style': { 'write-baseline': flag },
+  'separated-keys': { 'write-baseline': flag },
   bounded: {
     minutes: { type: 'string' },
     'memory-gb': { type: 'string' },
