@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.280",
+    "@inixiative/config": "0.5.281",
     "@inixiative/field-map": "0.1.1",
     "@inixiative/json-rules": "3.16.0",
     "@inixiative/permissions": "0.30.0",
@@ -25,7 +25,7 @@
     "@inixiative/api-client": "0.2.8"
   },
   "agentic": {
-    "@inixiative/signet": "0.29.0",
+    "@inixiative/signet": "0.37.0",
     "@inixiative/integrations": "0.7.0",
     "@inixiative/infra": "0.3.8",
     "@inixiative/kcp": "0.3.1",
@@ -59,7 +59,6 @@
   "candidates": {
     "@inixiative/json-rules": "4.9.4",
     "@inixiative/field-map": "0.1.2",
-    "@inixiative/signet": "0.37.0",
     "@inixiative/archive": "0.38.0",
     "@inixiative/agent-session": "0.27.0"
   }
