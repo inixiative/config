@@ -49,6 +49,8 @@ if (user) {
 
 Prefer `lodash-es` (`omit`, `pick`, `pickBy`, `omitBy`, `mapValues`, `mapKeys`, `keyBy`, `zipObject`, `groupBy`, `uniqBy`) over hand-rolled `Object.fromEntries(Object.entries(...).filter/map(...))` chains or manual object-cloning loops. Hand-rolled object plumbing is harder to scan and easy to get subtly wrong.
 
+- **Composite map/memo keys:** use `separatedKey` / `separatedKeyParts` / `KEY_SEPARATOR` from `@inixiative/field-map` (or nested `Map`s / structured objects) instead of hand-rolling raw `\u0000` / `\0` string interpolation, `.join()`, or `.split()`. Enforced mechanically by `inixiative-config separated-keys` (and `inixiative-config check`).
+
 ---
 
 ## 4. Comments: Default to Zero

@@ -1,0 +1,3 @@
+# git ls-files -z and git diff -z emit NUL-terminated paths
+src/ratchet.ts	raw-nul-separator
+src/cli.ts	raw-nul-separator

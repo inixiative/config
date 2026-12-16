@@ -82,6 +82,7 @@ bunx @inixiative/config train [root] [--lane=primitives|agentic] [--push] [--dry
 bunx @inixiative/config ports [project]
 bunx @inixiative/config terms [dir] [--write-baseline]
 bunx @inixiative/config go-style [dir] [--write-baseline]
+bunx @inixiative/config separated-keys [dir] [--write-baseline]
 bunx @inixiative/config bounded [--minutes=40] [--memory-gb=12] [--wait-minutes=240] -- <command…>
 ```
 
@@ -143,6 +144,12 @@ Per repo, in `scripts/ci/retired-terms/` (the same shape as template's doc-fresh
 | `ok-error-union` | functions or type aliases returning `{ ok: true, ... } \| { ok: false, error/errors: ... }` (excluding `validate*` / `Validation*`) | return the value directly and throw on failure |
 
 Per repo, `scripts/ci/go-style-errors/` uses the same `allow.txt` and shrinking `baseline.txt` (`go-style --write-baseline`) ratchet as `retired-terms`. The scan is syntactic (no typechecker): non-`Error` types named `*Error` or wire envelopes that legitimately use `{ ok: true } | { ok: false, error }` belong in `allow.txt`, and classes not ending in `Error` are caught via `error-rethrow` at their call sites. Repos not using `lib-ci.yml` can invoke `bunx inixiative-config go-style .` from their own CI rules.
+
+### Separated keys
+
+`check` also runs the **separated-keys** rule (alone: `separated-keys`), which enforces `standards/CODE_STYLE.md` §3 mechanically across non-test JS/TS source (`*.ts`, `*.tsx`, `*.js`, `*.jsx`, `*.mts`, `*.mjs`, `*.cts`, `*.cjs`). It parses each file with `typescript` and flags raw `\u0000` / `\x00` / `\0` string or template literals (`raw-nul-separator`) so composite keys go through `separatedKey` / `separatedKeyParts` / `KEY_SEPARATOR` from `@inixiative/field-map` (or nested `Map`s / structured objects).
+
+Regex literals (`/[\u0000-\u001f]/`), escaped regex source strings (`'\\u0000-\\u007f'`), NUL-byte input guards (`.includes('\0')`, `.indexOf('\0')`, `.lastIndexOf('\0')`), cryptographic `.update(...)` framing (e.g. git `blob <n>\0`), and `@inixiative/field-map`'s canonical `src/separatedKey.ts` are not flagged. Legitimate NUL-delimited I/O such as `git ls-files -z` belongs in `scripts/ci/separated-keys/allow.txt`, and existing codebases ratchet down via `scripts/ci/separated-keys/baseline.txt` (`separated-keys --write-baseline`).
 
 ### standards
 
@@ -238,7 +245,7 @@ jobs:
     uses: inixiative/config/.github/workflows/lib-ci.yml@main
 ```
 
-`lib-ci.yml` pins bun from `.bun-version`, optionally restores and saves one cache (inputs `cache-path` and `cache-key`, for a fixture a suite downloads; off when `cache-path` is empty), installs with `--frozen-lockfile` (kills the stale-lockfile class), runs `inixiative-config check .` (retired terms and Go-style errors included), then the repo's own `bun run check`. A repo that doesn't use `lib-ci.yml` (template, Kingdom, Oracle, agent-session, gloss, Tribe) adopts the retired-terms and go-style-errors rules by running `bunx inixiative-config terms .` / `bunx inixiative-config go-style .` from its own CI rules.
+`lib-ci.yml` pins bun from `.bun-version`, optionally restores and saves one cache (inputs `cache-path` and `cache-key`, for a fixture a suite downloads; off when `cache-path` is empty), installs with `--frozen-lockfile` (kills the stale-lockfile class), runs `inixiative-config check .` (retired terms, Go-style errors, and separated keys included), then the repo's own `bun run check`. A repo that doesn't use `lib-ci.yml` (template, Kingdom, Oracle, agent-session, gloss, Tribe) adopts these checks by running `bunx inixiative-config terms .` / `bunx inixiative-config go-style .` / `bunx inixiative-config separated-keys .` from its own CI rules.
 
 ## Release flow
 
