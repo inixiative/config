@@ -147,6 +147,7 @@ describe('syncStandards and unused cleanup', () => {
       expect(
         existsSync(join(dir, SKILLS_DIR, `${SKILL_PREFIX}review-subtractor`, 'SKILL.md')),
       ).toBe(true);
+      expect(existsSync(join(dir, SKILLS_DIR, `${SKILL_PREFIX}catch-up`, 'SKILL.md'))).toBe(true);
       expect(existsSync(join(dir, SKILLS_DIR, `${SKILL_PREFIX}review-cutouts`, 'SKILL.md'))).toBe(
         true,
       );
@@ -281,6 +282,7 @@ describe('inspectStandards drift detection, prepare hook, and CLI end-to-end', (
         expect(updated.scripts.prepare).toBe(`${lefthookPrepare} && ${STANDARDS_PREPARE}`);
       }
 
+      expect(resolvedSkillNames([])).toContain('catch-up');
       expect(resolvedSkillNames([])).toContain('worktrees');
       expect(resolvedSkillNames([])).toContain('review-subtractor');
       expect(resolvedSkillNames([])).toContain('review-cutouts');
