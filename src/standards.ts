@@ -44,6 +44,7 @@ export const STANDARD_DOCS = [
 ] as const;
 
 export const UNIVERSAL_SKILLS = [
+  'catch-up',
   'cleanup-scan',
   'code-walkthrough',
   'labeling',
