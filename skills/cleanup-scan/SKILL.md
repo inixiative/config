@@ -11,43 +11,27 @@ Work sprawls faster than anyone reviews it: a helper that already exists, loose 
 
 Scope is the outgoing diff: `git diff origin/<default-branch>...HEAD` plus anything uncommitted. Fix what you find in the code, re-run the checks, then record.
 
+Give each independent reviewer the full matching skill, intended outcome, diff and access to surrounding code. Keep your diagnosis out of the brief. Missing required evidence blocks acceptance of the pass. Report the gap as unverified. Re-run the pass only once the missing context is available. Reproduce reported findings and fix those you confirm.
+
 ## 1. Duplicates and parallel machinery (`review-dedupe`)
 
-Before anything the diff adds counts as new, prove nothing already does its job: in this repository,
-in sibling forks, in standard utilities (`lodash-es`), and in the `@inixiative/*` libraries it touches.
-
-- Inventory first by concept, not only by name: search the whole repo, sibling repos, and lower libraries (`docs/VERBS.md` and `src/`).
-- "It doesn't fit" needs evidence: express the case on the existing primitive and run it, with output. A subagent's "nothing fits" is a claim until you reproduce what it rests on.
-- A new thing next to an old thing that does the same job is parallel machinery. Use or extend the existing one and delete the new one. If neither fits, the diff must show why and the bridge you tried.
-- The same job done in two repositories: one owns it, the others consume it.
-- When you change a signature, follow the old one everywhere: callers, tests, docs, examples, tickets.
+Run `review-dedupe`. Reproduce any claim that an existing primitive cannot handle the case.
 
 ## 2. Vocabulary and naming consistency (`review-naming`)
 
-Every file name, type, function, variable, field, route, export, test title, and doc term added or changed is audited against `docs/standards/NAMING_VOCABULARY.md` (and repo-local `NAMING.md` / `docs/VERBS.md` where present).
-
-- **Within-diff synonym drift:** verify every core concept uses one exact domain noun and verb across files, types, variables, tests, and docs — never mixing loose synonyms.
-- Look up the vocabulary first: the verb table, the field vocabulary, the side names, and the library's `docs/VERBS.md`. Use the established term; add a row only when an operation is genuinely new, and say so in the PR.
-- Read each name as a short sentence: rename anything cryptic, mechanism-focused, metaphorical, or misdescribing what it does.
-- Retired names stay retired: old terms never return in code, tests, or docs.
+Run `review-naming`. Mention new vocabulary entries in the PR.
 
 ## 3. Base correctness, security & style consistency (`review-adversarial`)
 
-A separate agent tries to break the change before it reaches the user: wrong behavior, swapped sides, open permission or tenant boundaries, races, data loss, contract drift, or inconsistent style (`docs/standards/CODE_STYLE.md` — flat early exits, no nested ternaries, step-by-step decomposition, atomic files, `lodash-es`, no Go-isms, zero narrating comments). Give it the code and the claim, not your conclusion. Fix what it confirms; reproduce anything it reports before relaying it.
+Run `review-adversarial`.
 
 ## 3.5. Architectural Subtractor & Stale-Plumbing Sweep (`review-subtractor`)
 
-Distinct from §1 (code-level duplicates) and §3 (correctness/security/style): a separate agent reads the **whole** plan or diff — plus every surviving file in the touched subsystem — with an explicit deletion mandate: *assume this has 30–50% too much surface area and left old plumbing behind; cut it down and delete every superseded layer without losing required behavior* (`docs/standards/GREAT_PROGRAMMER.md`).
-
-- **Checkpoints (never skip later rounds):** run it **before coding** (on the 10-line prose flow and diagram), **before merge** (on the full outgoing diff), and **again after every architectural or refactor round before pushing**.
-- **Stale-plumbing & surviving-parts reassessment:** for every invariant or mechanism introduced or replaced by a refactor, trace the superseded mechanism across the **entire touched subsystem** (not just lines in the latest commit). Delete every fallback, helper, wrapper, branch, guard, column, route, test, and doc that only existed before the new invariant held, and reassess whether every surviving part still needs to exist.
-- **Primitive absorption:** for every new file, route, column, store, flag, or wrapper, ask: *can an existing primitive in this repo or its core libraries absorb this directly?*
-- **Fresh-eyes rebuild:** ignore sunk cost from earlier iterations; cut any layer that only exists to patch an earlier design turn.
-- **Atomic-file & smell-vision check (blocking):** reject grab-bag files mixing pure utilities/AST helpers with DB/service orchestration, dense multi-phase mega-functions, and misplaced domain helpers/constants (e.g., clock or bridge-key helpers living inside a single service file instead of their owning package). Run the atomic-split smell test: splitting by single responsibility exposes dead branches, wrong-layer guards, and hidden bugs.
+Run `review-subtractor` before coding, again before merge and after every architectural or refactor round.
 
 ## 3.6. Cutouts & Internal Coherence (`review-cutouts`)
 
-A separate agent first explains in its own words why cutouts and parallel copies break global invariance, then audits the full outgoing diff and touched boundaries for any cutout or coherence rot introduced or deepened: provider/operation special-cases around generic primitives, manual `switch (ownerModel)` / kind loops where a registry owns the kinds, hand-rolled wrappers or reset/patch helpers bolted beside a primitive (e.g., clearing/re-populating a shared instance beside `applyPermissions`/`permixOf`), over-broad scope wrappers (`db.withoutDeleted` / `db.withDeleted` covering unrelated target-record reads), misplaced domain helpers inside one consumer service file, policy hard-coded outside rule/lens syntax, silent skips, parallel copies, local `try/catch` blocks hiding races or boundary errors, invariants enforced in callers instead of the owning hook/schema/lock/boundary, or rigid enums/allowlists closing shared seams prematurely (`docs/standards/ENGINEERING_DOCTRINE.md` §4, §6; `docs/standards/GREAT_PROGRAMMER.md` Principles 3, 5). Fix at the owning layer — never harden a cutout.
+Run `review-cutouts`.
 
 ## 4. The reviews asked for most
 

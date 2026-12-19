@@ -21,18 +21,21 @@ Your scope is the **entire package, lower-level `@inixiative/*` libraries, stand
      1. The whole current repository (code search and map/index tools where available),
      2. Every lower-level internal library it depends on (check each library's `docs/VERBS.md` and `src/`),
      3. Sibling repositories where the same concern already has an owner.
+   - Start from the intended outcome. Find who maintains the result at the last consumer, including during recovery. Look for owners that handle the same input or maintain the same result under a different trigger. Search the libraries by the decisions being made, even when they know nothing of the caller's transport.
+   - Compare what the new path makes the consumer redo with what the existing path can refresh in place. Count how often the same decision gets recomputed. Check whether a narrow input causes unrelated work because the implementation discarded a more precise key. Trace a case where only part of the result changes.
 2. **Judge the diff against the inventory:**
-   - Flag any new helper, utility, walker, validator, schema, hook, or component that re-implements or parallels an existing one.
+   - Flag parallel implementations and avoidable repeated work.
    - Flag hand-rolled object/collection transforms where `lodash-es` already provides the operation (`docs/standards/CODE_STYLE.md` §3).
    - Flag the same job implemented in two repositories — **one repo owns it, the others consume it**.
 3. **Enforce "run before claiming it doesn't fit":**
-   - Never accept a verbal argument that an existing primitive cannot handle the case.
+   - For each near-match, cite both call sites. Compare the triggers, how each identifies affected records, what gets shared, and when each result becomes valid. Try an input that should trigger one path but leave the other alone. Name exactly which step can be shared and which guarantee would be lost by merging the rest.
    - To clear a near-match, express the real case on the existing primitive and run it (or prove from its code/tests with exact line citations) why extending or composing it fails.
 4. **Follow signature changes everywhere:**
-   - When a shared helper or export changes, verify no old copy, alias, or stale caller/doc remains.
+   - When a shared helper or export changes, check callers, tests, docs, examples and tickets for stale references, copies or aliases.
 
 ## Output Format
 
 1. **Verdict:** `APPROVE` or `REQUEST_CHANGES`
 2. **Concept Inventory Checked:** short table mapping each touched concept → existing primitives/repos searched.
-3. **Duplication Findings:** for each finding — new path, existing owner path, what to delete, and how to consume/extend the existing owner.
+   Include the input and result owners, the downstream trace, and evidence for sharing or separating each near-match.
+3. **Duplication Findings:** for each finding — affected path, repeated work, existing owner if any, and what can be removed or shared.
