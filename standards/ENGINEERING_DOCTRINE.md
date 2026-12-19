@@ -1,6 +1,6 @@
 # Engineering Doctrine
 
-Shared engineering principles across all inixiative repositories. Pair with [GREAT_PROGRAMMER.md](GREAT_PROGRAMMER.md), [CODE_STYLE.md](CODE_STYLE.md), [NAMING_VOCABULARY.md](NAMING_VOCABULARY.md), and [SKILL_AUTHORING.md](SKILL_AUTHORING.md).
+Shared engineering principles across all inixiative repositories. Pair with [GREAT_PROGRAMMER.md](GREAT_PROGRAMMER.md), [CODE_STYLE.md](CODE_STYLE.md), [ENGINE_GLOBALS.md](ENGINE_GLOBALS.md), [NAMING_VOCABULARY.md](NAMING_VOCABULARY.md), and [SKILL_AUTHORING.md](SKILL_AUTHORING.md).
 
 ---
 

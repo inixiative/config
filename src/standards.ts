@@ -37,6 +37,7 @@ export const STANDARDS_PREPARE =
 
 export const STANDARD_DOCS = [
   'CODE_STYLE.md',
+  'ENGINE_GLOBALS.md',
   'ENGINEERING_DOCTRINE.md',
   'GREAT_PROGRAMMER.md',
   'NAMING_VOCABULARY.md',
