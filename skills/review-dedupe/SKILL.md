@@ -23,6 +23,7 @@ Your scope is the **entire package, lower-level `@inixiative/*` libraries, stand
      3. Sibling repositories where the same concern already has an owner.
    - Start from the intended outcome. Find who maintains the result at the last consumer, including during recovery. Look for owners that handle the same input or maintain the same result under a different trigger. Search the libraries by the decisions being made, even when they know nothing of the caller's transport.
    - Compare what the new path makes the consumer redo with what the existing path can refresh in place. Count how often the same decision gets recomputed. Check whether a narrow input causes unrelated work because the implementation discarded a more precise key. Trace a case where only part of the result changes.
+   - Compare what each caller consumes with what the shared helper loads. Count expensive reads even when concurrent or cached. Check whether a bounded result can omit the very record the decision needs. Preserve fresh reads across locks and other changes in validity.
 2. **Judge the diff against the inventory:**
    - Flag parallel implementations and avoidable repeated work.
    - Flag hand-rolled object/collection transforms where `lodash-es` already provides the operation (`docs/standards/CODE_STYLE.md` §3).

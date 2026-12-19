@@ -29,7 +29,7 @@ When an agent holds the *why*, it makes sound judgment calls on cases the skill 
 
 ### Replay Missed Issues
 
-When feedback uncovers a missed issue, test the revised review skill on the original change in a fresh session. Give the reviewer the original intended outcome, diff and access to surrounding code. Keep the correction and expected finding private until the reviewer returns a verdict. Check that the reviewer identifies the cause with source evidence and can still accept a similar case where the behavior is correct. Record what it caught and what remains unverified with the feedback.
+Replay the previous and revised skills in fresh sessions with the same task, diff and surrounding code, including unchanged callers. Keep expected findings private. Include a similar correct case and a change from another area held out while writing the instructions. Verify each verdict against the code or a reproduction. Record catches, misses, false alarms and unresolved claims separately with the feedback. If the reviewer lacked context, test that separately from wording changes.
 
 ---
 

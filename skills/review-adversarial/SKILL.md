@@ -26,7 +26,7 @@ Inspect the full diff (`git diff origin/<default-branch>...HEAD` plus untracked/
 
 ## Trace the Effect
 
-Follow one input through downstream consumers to the final observable result. Include work triggered by recovery.
+Start with an input a supported producer can actually send. Follow it to the final observable result, including recovery. Challenge your finding with the strongest existing safeguard. Read unchanged callers and tests, especially who owns cleanup and what happens to the previous state. Compare with the base before calling a defect a regression.
 
 - **Reach and cost.** Place one affected and one unaffected record in the same system. Count work at the expensive boundary as the population grows. Compare calls made with distinct inputs that actually require separate results. Cite the branch responsible for any amplification and what bounds it.
 - **Permissions.** Derive allowed records, fields and operations from actual grants independently of what the consumer returns. Compare a full credential with a valid, narrowly granted one that still passes the entry check. Use real fixtures or the grant API. A shared result or a test comparing two broad credentials cannot prove equal permissions.
@@ -35,7 +35,7 @@ Follow one input through downstream consumers to the final observable result. In
 
 ## Rules
 
-- **Prove every blocking finding.** Cite exact `file:line` and show a concrete trace, failing input, or reproduced test/command output.
+- **Prove every blocking finding.** Cite exact `file:line` and show a concrete trace, failing input, or reproduced test/command output. Retrieve missing context where possible. If a claim still depends on unseen code, identify the missing evidence and mark it unverified. Do not count it as a defect or a clean check.
 - **Distinguish defects from intended behavior.** When an effect is the explicit, intended outcome of a requirement the user specified, do not flag it as a bug or reopen the design; note it only if it is undocumented or violates a separate invariant.
 - **Keep style consistent.** Style consistency is a first-class readability requirement, not a nitpick — flag violations of `docs/standards/CODE_STYLE.md` cleanly.
 - **Separate severity cleanly:** `Blocking` (must fix before landing) vs `Non-blocking` (optional hardening or follow-up).
