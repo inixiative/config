@@ -33,7 +33,8 @@ For every new module, route, table/column, store, flag, option, or wrapper:
 2. **Fresh-eyes rebuild:** knowing everything we know now, if we built this from scratch in one pass, would this piece exist? If not, cut it.
 3. **One concept, one place:** is one rule or invariant enforced in two places? Collapse it to one structural site.
 4. **Cutout elimination:** does this add a bypass flag, escape hatch, or special-case mode to paper over a caller mismatch? Delete the cutout and fix the general rule.
-5. **Module depth & step-by-step readability:** does this module hide real complexity behind a clean interface, or is it either a shallow pass-through wrapper or a dense monolithic function that should be broken into clear step-by-step helpers?
+5. **Atomic files & function decomposition (blocking, `R-2026-11-23-01`):** splitting a grab-bag file into atomic single-responsibility files is a primary bug- and cutout-detection tool, not cosmetic polish — hidden bugs, dead branches, wrong-layer guards, and cutouts stay invisible inside 300–400 line modules. Treat as **blocking** any file that mixes distinct responsibilities (e.g. pure AST/condition helpers crammed at the top of a Prisma service file, or validation + AST construction + DB orchestration in one module) or any dense multi-phase mega-function (>~80 lines executing multiple distinct stages). Run the **atomic-split smell test**: *if each responsibility lived in its own focused file, what helpers/constants would look immediately misplaced in this consumer file, what duplicated lookups or dead branches would jump out, and what wrong-layer guards would become obvious?*
+6. **Module depth & step-by-step readability:** does each atomic module hide real complexity behind a clean interface, rather than being either a shallow pass-through wrapper or a monolithic grab bag?
 
 ## Rules
 
