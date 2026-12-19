@@ -27,6 +27,10 @@ When an agent holds the *why*, it makes sound judgment calls on cases the skill 
 - **Make every bullet falsifiable and actionable.** Replace passive advice (*"be thorough"*, *"keep it clean"*) with a concrete test the agent can execute and report (*"list the top 2–3 surviving pieces you tried to delete and why each survived"*, *"prove every blocking finding with `file:line` and a trace"*).
 - **Apply a holdout mental check.** Before finalizing a universal skill, ask: *if this runs tomorrow on a completely different repo (a pure TypeScript library, a CLI, a backend service), does every line still apply without referencing stack details that aren't there?*
 
+### Replay Missed Issues
+
+When feedback uncovers a missed issue, test the revised review skill on the original change in a fresh session. Give the reviewer the original intended outcome, diff and access to surrounding code. Keep the correction and expected finding private until the reviewer returns a verdict. Check that the reviewer identifies the cause with source evidence and can still accept a similar case where the behavior is correct. Record what it caught and what remains unverified with the feedback.
+
 ---
 
 ## 3. Calibrate Degrees of Freedom to Fragility
