@@ -18,6 +18,7 @@ Audit every file name, type, function, variable, parameter, schema field, route,
 1. **Within-diff synonym drift (one concept, one exact word):** list the core domain concepts introduced or touched by the diff and verify every file name, type, variable, helper, test title, and doc uses the **exact same noun and verb** for each concept — never mixing loose synonyms across layers, files, or prose.
 2. **Codebase concept reuse:** search the repository and lower libraries for each concept. If an established term already exists, use it instead of inventing a new one.
 3. **Verbs match behavior:**
+   - Read a changed public API beside its closest sibling, even if the name survived. Test what the verb promises on a second call and across supported modes. Separate the wrapper’s behavior from the underlying primitive. Flag contradictions and treat equally accurate alternatives as preferences.
    - `fetch*` for I/O reads; noun phrase (no verb) for pure in-memory lookups; `*OrThrow` when absence throws; **no new `get*`**.
    - `make*` returns a function/handler/handle; `create*` writes records or builds adapter clients; `register*` mutates a registry; `define*` declares metadata only; `validate*`/`assert*` throws on failure; `is*`/`has*`/`can*` returns boolean.
 4. **Literal, sentence-like labels:** read each name aloud as a short sentence. Rename anything cryptic, mechanism-focused, metaphorical, or misdescribing what the code actually does.
@@ -30,6 +31,6 @@ Audit every file name, type, function, variable, parameter, schema field, route,
 ## Output Format
 
 1. **Verdict:** `APPROVE` or `REQUEST_CHANGES`
-2. **Concept Vocabulary Checked:** short list of the diff's core concepts and the one canonical term used for each.
+2. **Concept Vocabulary Checked:** short list of the diff's core concepts and the one canonical term used for each. For each changed public API, show the call and the effect that justifies the term.
 3. **Renames Required:** table of `Location` | `Current Name` | `Proposed Name` | `Rule`.
 4. **Confirmed Clean:** brief summary of scopes checked.
