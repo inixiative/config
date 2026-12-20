@@ -31,7 +31,7 @@ When an agent holds the *why*, it makes sound judgment calls on cases the skill 
 
 Trace the session from the original task through the reviewed revision, actual verdict and scope to the user’s correction and the eventual fix. Mark missing evidence. Separate a miss from a skipped or narrow pass, an ignored finding, a question, a preference or a changed requirement. Fix the step that failed.
 
-Define the expected catch and false alarms first. Replay both skills in fresh sessions with identical pre-fix inputs, diff and unchanged callers. Keep answers private, include a correct control and hold out a different area. Check verdicts against source or a reproduction. Record catches, misses, false alarms and unresolved claims separately. Test missing context independently of wording.
+Define the expected catch and false alarms first. Replay both skills in fresh sessions with identical pre-fix inputs, diff and unchanged callers. Keep answers private, include a correct control and hold out a different area. Check verdicts against source or a reproduction. Record catches, misses, false alarms and unresolved claims separately. If evidence was missing from the review, test its effect separately from the wording.
 
 ---
 

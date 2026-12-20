@@ -31,6 +31,6 @@ Audit every file name, type, function, variable, parameter, schema field, route,
 ## Output Format
 
 1. **Verdict:** `APPROVE` or `REQUEST_CHANGES`
-2. **Concept Vocabulary Checked:** short list of the diff's core concepts and the one canonical term used for each. For changed public behavior, show the call and the effect that justifies the term.
+2. **Concept Vocabulary Checked:** short list of the diff's core concepts and the one canonical term used for each. For each changed public API, show the call and the effect that justifies the term.
 3. **Renames Required:** table of `Location` | `Current Name` | `Proposed Name` | `Rule`.
 4. **Confirmed Clean:** brief summary of scopes checked.

@@ -13,7 +13,7 @@ Work sprawls faster than anyone reviews it: a helper that already exists, loose 
 
 - **Send the scope.** Give each independent reviewer the full matching skill, original task, base and exact tree, `git diff origin/<default-branch>...HEAD`, uncommitted changes including new files, and access to surrounding code. Carry forward relevant user decisions and the closest sibling when it reflects an accepted decision. Separate requirements from preferences and open questions. Keep the diagnosis out of the brief.
 - **Check the verdict.** Ask each reviewer to state what they actually inspected. A recheck of specific fixes closes only those findings. If it replaced a required full pass, rerun that pass on the full change. Record missing evidence as unverified and withhold acceptance until the reviewer has it.
-- **Check the changes again.** Reproduce findings, fix confirmed issues and rerun the affected passes until clean. Follow moved work into its new home and challenge any machinery added in response to review against the original requirements.
+- **Fix and rerun.** Reproduce findings, fix confirmed issues and rerun the affected passes until clean. Follow moved work into its new home and challenge any machinery added in response to review against the original requirements.
 
 ## 1. Duplicates and parallel machinery (`review-dedupe`)
 
