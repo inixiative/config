@@ -18,7 +18,11 @@ import { packageRoot } from '../src/lib';
 
 const scratch = () => mkdtempSync(join(tmpdir(), 'bounded-'));
 /** No real memory reading: `top` takes about a second, in which a short test command has ended. */
-const quiet = { say: () => {}, sampleMs: 150, memoryOf: () => [] };
+const quiet = {
+  say: () => {},
+  sampleMs: 150,
+  memoryOf: () => [{ pid: 1, command: 'fixture', bytes: 0 }],
+};
 const alive = (marker: string) =>
   spawnSync('pgrep', ['-f', marker], { encoding: 'utf8' }).stdout.trim() !== '';
 const until = async (done: () => boolean, ms: number) => {
@@ -445,4 +449,108 @@ describe('bounded', () => {
     expect(outcome).toEqual({ ended: 'exited', code: 0 });
     expect(readFileSync(out, 'utf8')).toBe('false');
   }, 15_000);
+});
+
+describe('bounded entry points', () => {
+  test('abort tears down a child without exiting the worker or opening a home directory', async () => {
+    const root = scratch();
+    const controller = new AbortController();
+    const path = join(root, 'absent', 'check.lock');
+    const name = marker('abort');
+    const run = runBounded(['sh', '-c', `sleep 60 & wait # ${name}`], {
+      ...quiet,
+      lock: false,
+      lockPath: path,
+      signal: controller.signal,
+    });
+    try {
+      expect(await until(() => alive(name), 2000)).toBe(true);
+    } finally {
+      controller.abort();
+      await run;
+    }
+    expect(alive(name)).toBe(false);
+    expect(existsSync(join(root, 'absent'))).toBe(false);
+  });
+
+  test('a live group must not silently lose memory sampling', async () => {
+    await expect(
+      runBounded(['sleep', '30'], {
+        lock: false,
+        sampleMs: 20,
+        memoryOf: () => [],
+      }),
+    ).rejects.toThrow('missing from memory sample');
+  });
+
+  test('an implicit nested supervisor preserves the outer ceiling', async () => {
+    const result = await runBounded(
+      [
+        'bun',
+        cli,
+        'bounded',
+        '--',
+        'sh',
+        '-c',
+        'test "$INIXIATIVE_BOUNDED_MEMORY_BYTES" = 67108864',
+      ],
+      {
+        lock: false,
+        bounds: { memoryBytes: 64 * 2 ** 20 },
+      },
+    );
+    expect(result.code).toBe(0);
+  });
+
+  test('records rising footprint and peak independently of the hard limit', async () => {
+    const reports: string[] = [];
+    let samples = 0;
+    const result = await runBounded(['sleep', '30'], {
+      lockPath: join(scratch(), 'lock'),
+      sampleMs: 20,
+      report: true,
+      say: (line) => reports.push(line),
+      memoryOf: () => [{ pid: 1, command: 'fixture', bytes: ++samples * 8 * 2 ** 20 }],
+      bounds: { memoryBytes: 100 * 2 ** 20 },
+    });
+    expect(result.code).toBe(137);
+    expect(reports.join(' ')).toContain('sustained memory growth');
+    expect(reports.join(' ')).toContain('peakBytes=109051904');
+  });
+
+  test('direct Bun test retains filters, rejects a concurrent suite and reclaims its scratch', async () => {
+    const home = scratch();
+    const preload = join(packageRoot, 'src', 'boundedTest.ts');
+    writeFileSync(join(home, 'bunfig.toml'), `[test]\npreload=[${JSON.stringify(preload)}]\n`);
+    writeFileSync(
+      join(home, 'one.test.ts'),
+      `
+      import {test} from 'bun:test';
+      test('selected name',async()=>{
+        await Bun.write('ready',process.env.TMPDIR);
+        for(let i=0;i<300 && !await Bun.file('done').exists();i++)await Bun.sleep(10)
+      });
+      test('unwanted',()=>{throw Error('lost filter')});
+    `,
+    );
+    const run = (args: string[]) =>
+      Bun.spawn([process.execPath, 'test', ...args], {
+        cwd: home,
+        env: cliEnv(home),
+        stdout: 'ignore',
+        stderr: 'pipe',
+      });
+    const first = run(['one.test.ts', '-t', 'selected name']);
+    try {
+      expect(await until(() => existsSync(join(home, 'ready')), 3000)).toBe(true);
+      const second = run([]);
+      expect(await second.exited).toBe(75);
+      expect(await new Response(second.stderr).text()).toContain('already running');
+    } finally {
+      writeFileSync(join(home, 'done'), '');
+    }
+    expect(await first.exited).toBe(0);
+    expect(existsSync(readFileSync(join(home, 'ready'), 'utf8'))).toBe(false);
+    expect(await run(['-t', 'selected name']).exited).toBe(0);
+  }, 10000);
 });
