@@ -1,6 +1,6 @@
 {
   "name": "@inixiative/config",
-  "version": "0.5.287",
+  "version": "0.5.288",
   "description": "Shared toolchain and theme for the inixiative packages: tsconfig/biome/tsup presets, theme CSS, a version manifest (BOM), and a sync/check/train CLI",
   "type": "module",
   "license": "MIT",
@@ -25,7 +25,10 @@
     "skills",
     "versions.json",
     "README.md",
-    "ports.json"
+    "ports.json",
+    "src/bounded.ts",
+    "src/boundCommand.ts",
+    "src/boundedTest.ts"
   ],
   "exports": {
     "./versions.json": "./versions.json",
@@ -44,7 +47,10 @@
     "./theme/status.css": "./theme/status.css",
     "./theme/domains.css": "./theme/domains.css",
     "./theme/marketing.css": "./theme/marketing.css",
-    "./theme/fonts/*": "./theme/fonts/*"
+    "./theme/fonts/*": "./theme/fonts/*",
+    "./bounded": "./src/bounded.ts",
+    "./boundCommand": "./src/boundCommand.ts",
+    "./boundedTest": "./src/boundedTest.ts"
   },
   "scripts": {
     "prepare": "if git rev-parse --git-dir >/dev/null 2>&1; then root=\"$(dirname \"$(git rev-parse --path-format=absolute --git-common-dir)\")\"; if [ -x \"$root/node_modules/.bin/lefthook\" ]; then (cd \"$root\" && ./node_modules/.bin/lefthook install); fi; fi",
