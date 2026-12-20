@@ -144,13 +144,15 @@ describe('syncStandards and unused cleanup', () => {
         false,
       );
       expect(existsSync(join(dir, SKILLS_DIR, `${SKILL_PREFIX}experiment`))).toBe(false);
-      expect(
-        existsSync(join(dir, SKILLS_DIR, `${SKILL_PREFIX}review-subtractor`, 'SKILL.md')),
-      ).toBe(true);
-      expect(existsSync(join(dir, SKILLS_DIR, `${SKILL_PREFIX}catch-up`, 'SKILL.md'))).toBe(true);
-      expect(existsSync(join(dir, SKILLS_DIR, `${SKILL_PREFIX}review-cutouts`, 'SKILL.md'))).toBe(
-        true,
-      );
+      for (const skill of [
+        'review-subtractor',
+        'catch-up',
+        'review-cutouts',
+        'improve-reviewer',
+        'test-reviewer',
+      ]) {
+        expect(existsSync(join(dir, SKILLS_DIR, `${SKILL_PREFIX}${skill}`, 'SKILL.md'))).toBe(true);
+      }
       expect(existsSync(localSkill)).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
