@@ -20,16 +20,16 @@ When an inixiative library uses a realm-wide setting or a shared value, and how.
 ## 2. Adding a Library's Settings
 
 1. **Peer dependency:** declare `@inixiative/globals` in `peerDependencies`, so every library's `declare module` merges into one copy of the types.
-2. **One `src/engineGlobals.ts`:** hold the declaration, a root-exported `Pick` alias (it keeps the declaration in the bundled `.d.ts`) and the registration.
+2. **One `src/engineGlobals.ts`:** hold the declaration, a root-exported type alias (it keeps the declaration in the bundled `.d.ts`) and the registration.
 
 ```ts
-import { type EngineGlobalValues, engineGlobals, registerEngineGlobals } from '@inixiative/globals';
+import { type EngineGlobalDefaults, engineGlobals, registerEngineGlobals } from '@inixiative/globals';
 
 declare module '@inixiative/globals' {
   interface EngineGlobalValues { 'myLib.maxDepth': number }
 }
 
-export type MyLibEngineGlobals = Pick<EngineGlobalValues, 'myLib.maxDepth'>;
+export type MyLibEngineGlobals = EngineGlobalDefaults<'myLib'>;
 
 registerEngineGlobals('myLib', { maxDepth: 8 }, { maxDepth: assertPositiveInteger });
 
