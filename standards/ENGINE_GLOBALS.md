@@ -20,7 +20,7 @@ When an inixiative library uses a realm-wide setting or a shared value, and how.
 ## 2. Adding a Library's Settings
 
 1. **Peer dependency:** declare `@inixiative/globals` in `peerDependencies`, so every library's `declare module` merges into one copy of the types.
-2. **One `src/engineGlobals.ts`:** hold the declaration, a root-exported type alias (it keeps the declaration in the bundled `.d.ts`) and the registration.
+2. **One `src/engineGlobals.ts`:** hold the declaration, the registration and a root-exported type alias. The alias keeps the declaration in the bundled `.d.ts`; leave it out when another root export from that file already does.
 
 ```ts
 import { type EngineGlobalDefaults, engineGlobals, registerEngineGlobals } from '@inixiative/globals';
@@ -38,7 +38,8 @@ export const maxDepth = (): number => engineGlobals.get('myLib.maxDepth');
 
 3. **Read through the registering module,** so tree-shaking cannot drop the registration. `get` throws for a setting no loaded library registers.
 4. **Validate in the library that owns the setting,** with a validator. `@inixiative/globals` knows no library.
-5. **Check the built `.d.ts` and `.d.cts` from a consumer typecheck.** The source tree does not show a lost declaration.
+5. **Split `exports` types by `import` and `require`:** one shared `types` gives a CommonJS consumer the ESM declarations, and the library's settings do not typecheck there.
+6. **Typecheck a consumer of the built package,** one `.mts` and one `.cts` file that import it by name and set its settings. The source tree does not show a lost declaration.
 
 ---
 
