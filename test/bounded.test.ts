@@ -550,7 +550,12 @@ describe('bounded entry points', () => {
       writeFileSync(join(home, 'done'), '');
     }
     expect(await first.exited).toBe(0);
-    expect(existsSync(readFileSync(join(home, 'ready'), 'utf8'))).toBe(false);
+    const prior = readFileSync(join(home, 'ready'), 'utf8');
+    expect(existsSync(prior)).toBe(false);
+    mkdirSync(prior);
+    writeFileSync(join(prior, 'abandoned'), 'left by a crashed job');
     expect(await run(['-t', 'selected name']).exited).toBe(0);
+    expect(readFileSync(join(home, 'ready'), 'utf8')).not.toBe(prior);
+    expect(existsSync(prior)).toBe(false);
   }, 10000);
 });

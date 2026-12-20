@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { lstatSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   boundedVerdict,
@@ -49,7 +49,10 @@ export async function boundCommand(
     console.error(`bounded: job ${job.slice(0, 12)} already running or lock unavailable`);
     process.exit(LOCK_WAIT_EXIT_CODE);
   }
-  const scratch = join(tempRoot, job.slice(0, 20));
+  // Docker Desktop can retain a deleted bind source across attempts. Keep the lock
+  // identity stable, but give every child a fresh path under the private root.
+  const prefix = job.slice(0, 16) + '-';
+  let scratch: string | undefined;
   const controller = new AbortController();
   let interrupted = 143;
   const stop = () => controller.abort();
@@ -66,8 +69,11 @@ export async function boundCommand(
   holder.once('exit', stop);
   let code = 1;
   try {
-    rmSync(scratch, { recursive: true, force: true });
-    mkdirSync(scratch, { mode: 0o700 });
+    for (const name of readdirSync(tempRoot)) {
+      if (name.startsWith(prefix) && name.length === prefix.length + 6)
+        rmSync(join(tempRoot, name), { recursive: true, force: true });
+    }
+    scratch = mkdtempSync(join(tempRoot, prefix));
     await cleanup?.(job);
     const outcome = await runBounded(command, {
       bounds,
@@ -82,7 +88,7 @@ export async function boundCommand(
     code = controller.signal.aborted ? interrupted : outcome.code;
   } finally {
     try {
-      rmSync(scratch, { recursive: true, force: true });
+      if (scratch) rmSync(scratch, { recursive: true, force: true });
       await cleanup?.(job);
     } finally {
       holder.off('exit', stop);
