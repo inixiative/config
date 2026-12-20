@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.288",
+    "@inixiative/config": "0.5.289",
     "@inixiative/globals": "0.1.0",
     "@inixiative/field-map": "0.1.1",
     "@inixiative/json-rules": "3.16.0",
