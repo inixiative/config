@@ -36,7 +36,7 @@ For every new module, route, table/column, store, flag, option, or wrapper:
 5. **Atomic files and functions (`R-2026-11-23-01`).** Block files mixing independent responsibilities and dense functions combining independent stages. A behavior can be essential and still be in the wrong file.
    - Follow each new or relocated decision from its caller to the rule it applies. Compare the closest sibling, including unchanged files. What would change the rule without changing the caller, or the caller without changing the rule?
    - When responsibilities diverge, name the owner, the smallest move and what stays behind. If the diff introduces a new owner, check which parts of its job remain at the old site. Recommend a move or explain the invariant that justifies keeping them apart.
-   - Keep steps enforcing one invariant together. Neither file length nor a private helper alone justifies a split. Recheck the proposed split for lost guarantees and forwarding wrappers.
+   - Shared types or helpers can serve independent stages. Compare the callers, inputs and results of each stage. Try a split that keeps the shared rule in one place. Keep the stages together if splitting would duplicate that rule, break a guarantee or add only forwarding wrappers. File length alone proves nothing.
 6. **Module depth & step-by-step readability:** does each atomic module hide real complexity behind a clean interface, rather than being either a shallow pass-through wrapper or a monolithic grab bag?
 
 ## Rules
@@ -50,4 +50,4 @@ For every new module, route, table/column, store, flag, option, or wrapper:
 1. **Verdict:** `APPROVE` or `REQUEST_CHANGES`
 2. **Superseded / Stale Parts Audited:** every changed invariant/mechanism traced across the touched subsystem, listing stale files, fallbacks, helpers, branches, routes, or tests to delete (or explicitly confirming none remain).
 3. **Proposed Deletions / Collapses:** each with target path/concept, what replaces it, estimated surface reduction, and whether blocking.
-4. **Tested & Survived:** for the pieces challenged, justify both the behavior and its location. Cite the closest sibling or explain why none fits. Identify any independent decision still embedded in the caller. A deleted file alone proves nothing about where its work went.
+4. **Tested & Survived:** for the pieces challenged, justify both the behavior and its location. Cite the closest sibling you actually inspected and the decision it makes. If its source is missing, mark the comparison unverified. Identify any independent decision still embedded in the caller. A deleted file alone proves nothing about where its work went.
