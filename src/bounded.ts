@@ -24,7 +24,12 @@ export type BoundedOutcome =
   | { ended: 'time limit' | 'memory ceiling'; code: number; peakBytes: number; heaviest: string }
   | { ended: 'lock wait'; code: 75; path: string };
 
-/** Set in a bounded command's environment: a `bounded` under it runs its command as it is. */
+const memoryLimit = 'INIXIATIVE_BOUNDED_MEMORY_BYTES';
+function effectiveMemoryBytes(requested: number) {
+  const inherited = Number(process.env[memoryLimit]);
+  return Number.isFinite(inherited) && inherited > 0 ? Math.min(requested, inherited) : requested;
+}
+/** An outer supervisor already holds the machine slot. */
 export const INSIDE_BOUNDED = 'INIXIATIVE_BOUNDED';
 /** `bounded`'s exit code when the time limit stopped the command, as `timeout(1)`'s. */
 export const TIME_LIMIT_EXIT_CODE = 124;
@@ -138,21 +143,25 @@ const groupProcessesInPs = (output: string, pgid: number): GroupProcess[] =>
 /**
  * Memory held by each process of group `pgid`. macOS reads `top`, whose MEM is the footprint (a
  * process the system has compressed shows a small RSS: 23 GB read as 5 GB on 2026-11-19);
- * elsewhere, and when `top` gives nothing in 30 s, RSS from `ps`.
+ * elsewhere, and when `top` gives nothing in 3 s, RSS from `ps`.
  */
 export const fetchGroupMemory = (pgid: number): GroupProcess[] => {
   if (process.platform === 'darwin') {
     const top = spawnSync('top', ['-l', '1', '-n', '5000', '-stats', 'pid,pgrp,mem,command'], {
       encoding: 'utf8',
-      timeout: 30_000,
+      timeout: 3000,
     });
-    if (top.status === 0) return groupProcessesInTop(top.stdout, pgid);
+    if (top.status === 0) {
+      const group = groupProcessesInTop(top.stdout, pgid);
+      if (group.length) return group;
+    }
   }
   const ps = spawnSync('ps', ['-eo', 'pid=,pgid=,rss=,comm='], {
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: 3000,
   });
-  return groupProcessesInPs(ps.stdout ?? '', pgid);
+  if (ps.status !== 0) throw Error('bounded: process memory unavailable');
+  return groupProcessesInPs(ps.stdout, pgid);
 };
 
 const sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
@@ -191,12 +200,16 @@ type SpawnedAttempt = {
   held: Promise<true>;
 };
 
-const spawnBoundedAttempt = (args: readonly string[], cwd: string): SpawnedAttempt => {
+const spawnBoundedAttempt = (
+  args: readonly string[],
+  cwd: string,
+  env?: NodeJS.ProcessEnv,
+): SpawnedAttempt => {
   const child = spawn('sh', ['-c', WITH_WATCHER, 'sh', ...args], {
     cwd,
     stdio: ['ignore', 'inherit', 'inherit', 'pipe', 'pipe'],
     detached: true,
-    env: { ...process.env, [INSIDE_BOUNDED]: String(process.pid) },
+    env: { ...process.env, ...env, [INSIDE_BOUNDED]: String(process.pid) },
   });
   const exited = new Promise<{ code: number; reason?: string }>((done) => {
     child.on('error', (error) => done({ code: 127, reason: error.message }));
@@ -217,6 +230,9 @@ export const runBounded = async (
   command: readonly string[],
   options: {
     bounds?: Partial<Bounds>;
+    signal?: AbortSignal;
+    report?: boolean;
+    env?: NodeJS.ProcessEnv;
     lockPath?: string;
     slots?: number;
     cwd?: string;
@@ -229,6 +245,9 @@ export const runBounded = async (
 ): Promise<BoundedOutcome> => {
   if (command.length === 0) throw new Error('bounded: no command given');
   const bounds = { ...DEFAULT_BOUNDS, ...options.bounds };
+  // The implicit test supervisor starts its own group. Preserve tighter outer limits.
+  bounds.memoryBytes = effectiveMemoryBytes(bounds.memoryBytes);
+  const env = { ...options.env, [memoryLimit]: String(bounds.memoryBytes) };
   const say = options.say ?? ((line: string) => console.error(line));
   const basePath = options.lockPath ?? checkLockPath();
   // Explicit lockPath defaults to 1 slot unless slots is explicitly given, preserving single-lock tests.
@@ -236,29 +255,44 @@ export const runBounded = async (
   const slotPaths = checkSlotPaths(basePath, slots);
   const cwd = options.cwd ?? process.cwd();
   const sampleMs = options.sampleMs ?? 10_000;
-  mkdirSync(dirname(basePath), { recursive: true });
+  if (options.lock !== false) mkdirSync(dirname(basePath), { recursive: true });
   const holding = ['sh', '-c', HOLDING_THE_LOCK, 'sh', ...command];
 
   let activePgid: number | undefined;
   let signalled: number | null = null;
-  const stop = async () => {
-    if (activePgid) await stopGroup(activePgid);
+  let stopping: Promise<void> | undefined;
+  const stop = () => {
+    if (activePgid) stopping ??= stopGroup(activePgid);
+    return stopping;
   };
-  const stopOnSignal = (
-    [
-      ['SIGINT', 130],
-      ['SIGTERM', 143],
-      ['SIGHUP', 129],
-    ] as const
-  ).map(([signal, code]) => {
-    const handler = () => {
-      signalled = code;
-      void stop().finally(() => process.exit(code));
-    };
-    process.on(signal, handler);
-    return [signal, handler] as const;
-  });
+  const abort = () => {
+    void stop();
+  };
+  const signal = options.signal;
+  if (signal?.aborted) return { ended: 'exited', code: 143 };
+  signal?.addEventListener('abort', abort, { once: true });
+  const stopOnSignal = signal
+    ? []
+    : (
+        [
+          ['SIGINT', 130],
+          ['SIGTERM', 143],
+          ['SIGHUP', 129],
+        ] as const
+      ).map(([signal, code]) => {
+        const handler = () => {
+          signalled = code;
+          void Promise.resolve(stop()).finally(() => process.exit(code));
+        };
+        process.on(signal, handler);
+        return [signal, handler] as const;
+      });
 
+  let growthReported = false;
+  let firstBytes = 0,
+    lastBytes = 0,
+    rising = 0,
+    samples = 0;
   let peakBytes = 0;
   let heaviest = '';
   try {
@@ -269,7 +303,7 @@ export const runBounded = async (
         options.lock === false
           ? holding
           : underLock(basePath, Math.ceil(bounds.waitSeconds), holding);
-      attempt = spawnBoundedAttempt(args, cwd);
+      attempt = spawnBoundedAttempt(args, cwd, env);
       activePgid = attempt.child.pid;
       const waiting = setTimeout(
         () => say(`bounded: waiting for the machine's check lock (${basePath})`),
@@ -294,8 +328,9 @@ export const runBounded = async (
       for (;;) {
         let acquired: SpawnedAttempt | null = null;
         for (const slotPath of slotPaths) {
+          if (signal?.aborted) return { ended: 'exited', code: 143 };
           if (signalled !== null) return { ended: 'exited', code: signalled };
-          const candidate = spawnBoundedAttempt(underLock(slotPath, 0, holding), cwd);
+          const candidate = spawnBoundedAttempt(underLock(slotPath, 0, holding), cwd, env);
           activePgid = candidate.child.pid;
           const first = await Promise.race([candidate.held, candidate.exited]);
           if (first === true) {
@@ -310,6 +345,7 @@ export const runBounded = async (
           }
           await stop();
           activePgid = undefined;
+          stopping = undefined;
         }
         if (acquired) {
           attempt = acquired;
@@ -337,6 +373,18 @@ export const runBounded = async (
       if (!activePgid) continue;
       const group = (options.memoryOf ?? fetchGroupMemory)(activePgid);
       const bytes = group.reduce((sum, entry) => sum + entry.bytes, 0);
+      if (!group.length && signalGroup(activePgid, 0)) {
+        throw Error('bounded: running process group missing from memory sample');
+      }
+      if (++samples === 1) firstBytes = bytes;
+      rising = bytes > lastBytes ? rising + 1 : 0;
+      lastBytes = bytes;
+      if (options.report && !growthReported && rising >= 6 && bytes > firstBytes + 64 * 2 ** 20) {
+        growthReported = true;
+        say(
+          `bounded: sustained memory growth (${firstBytes} to ${bytes} bytes in ${samples} samples)`,
+        );
+      }
       if (bytes > peakBytes) {
         peakBytes = bytes;
         const most = group.reduce((a, b) => (b.bytes > a.bytes ? b : a));
@@ -355,7 +403,12 @@ export const runBounded = async (
       };
     }
   } finally {
+    signal?.removeEventListener('abort', abort);
     await stop();
+    if (options.report)
+      say(
+        `bounded: samples=${samples} firstBytes=${firstBytes} peakBytes=${peakBytes} lastBytes=${lastBytes}`,
+      );
     // A signal to `bounded` ends it with that signal's code, whatever the stopped command gave.
     if (signalled !== null) process.exit(signalled);
     for (const [signal, handler] of stopOnSignal) process.off(signal, handler);
@@ -365,7 +418,7 @@ export const runBounded = async (
 /** Run once the lock is held: says so on descriptor 4, then holds until descriptor 3 closes. */
 const HOLDING_UNTIL_CLOSED = 'echo held >&4; exec 4>&-; read _ <&3';
 
-const tryHoldOneSlot = async (
+export const tryHoldOneSlot = async (
   slotPath: string,
   waitSeconds: number,
   say?: () => void,
@@ -454,5 +507,5 @@ export const boundedVerdict = (outcome: BoundedOutcome, bounds: Bounds): string 
   const most = outcome.heaviest || 'unknown';
   return outcome.ended === 'time limit'
     ? `✗ bounded: stopped at the ${Math.round(bounds.seconds / 60)} min time limit (peak ${peak} GB, most in ${most})`
-    : `✗ bounded: stopped at the ${(bounds.memoryBytes / 2 ** 30).toFixed(1)} GB memory ceiling (peak ${peak} GB, most in ${most})`;
+    : `✗ bounded: stopped at the ${(effectiveMemoryBytes(bounds.memoryBytes) / 2 ** 30).toFixed(1)} GB memory ceiling (peak ${peak} GB, most in ${most})`;
 };
