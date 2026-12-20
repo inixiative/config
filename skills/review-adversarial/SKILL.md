@@ -24,9 +24,18 @@ Inspect the full diff (`git diff origin/<default-branch>...HEAD` plus untracked/
 7. **Style, atomic files & structural smell (`docs/standards/CODE_STYLE.md`):** enforce consistent style and atomic decomposition across every touched file — flat controller-style early exits (no nested `if`/`else` pyramids or nested ternaries), atomic single-responsibility files (treat grab-bag modules mixing pure utilities/AST transforms with DB orchestration, misplaced domain constants/helpers inside one caller, and dense multi-phase mega-functions as **blocking** — splitting them atomically is what exposes hidden bugs and wrong-layer guards), `lodash-es` over hand-rolled object-transform loops, direct throws with no Go-isms (`{ ok }` unions / `*OrThrow` twins / redundant pre-checks), and zero narrating comments.
 8. **Tests & verification:** tests that mock away real behavior, assertions that pass trivially, untested failure paths, or unrun checks.
 
+## Trace the Effect
+
+Start with an input a supported producer can actually send. Follow it to the final observable result, including recovery. Challenge your finding with the strongest existing safeguard. Read unchanged callers and tests, especially who owns cleanup and what happens to the previous state. Compare with the base before calling a defect a regression.
+
+- **Reach and cost.** Place one affected and one unaffected record in the same system. Count work at the expensive boundary as the population grows. Compare calls made with distinct inputs that actually require separate results. Cite the branch responsible for any amplification and what bounds it.
+- **Permissions.** Derive allowed records, fields and operations from actual grants independently of what the consumer returns. Compare a full credential with a valid, narrowly granted one that still passes the entry check. Use real fixtures or the grant API. A shared result or a test comparing two broad credentials cannot prove equal permissions.
+- Choose a record or field excluded from the narrow grant. Trace it through every output path, including in-flight work, re-entry and later results. Remove one of two overlapping grants while preserving entry. If partial access seems impossible, prove the constraint at the grant definition. Flag any gap you cannot verify.
+- Check any proposed fix against the same input and the unaffected record.
+
 ## Rules
 
-- **Prove every blocking finding.** Cite exact `file:line` and show a concrete trace, failing input, or reproduced test/command output.
+- **Prove every blocking finding.** Cite exact `file:line` and show a concrete trace, failing input, or reproduced test/command output. Retrieve missing context where possible. If a claim still depends on unseen code, identify the missing evidence and mark it unverified. Do not count it as a defect or a clean check.
 - **Distinguish defects from intended behavior.** When an effect is the explicit, intended outcome of a requirement the user specified, do not flag it as a bug or reopen the design; note it only if it is undocumented or violates a separate invariant.
 - **Keep style consistent.** Style consistency is a first-class readability requirement, not a nitpick — flag violations of `docs/standards/CODE_STYLE.md` cleanly.
 - **Separate severity cleanly:** `Blocking` (must fix before landing) vs `Non-blocking` (optional hardening or follow-up).
@@ -34,6 +43,7 @@ Inspect the full diff (`git diff origin/<default-branch>...HEAD` plus untracked/
 ## Output Format
 
 1. **Verdict:** `APPROVE` or `REQUEST_CHANGES`
-2. **Blocking Findings:** numbered list — title, `file:line`, concrete proof/reproduction, minimal fix.
-3. **Non-Blocking Findings:** concise bullets if any.
-4. **Confirmed Clean:** 2–4 bullets naming what you explicitly checked and verified safe.
+2. **Effect Trace:** give one line for reach and cost. For protected data, include a table of output path → credential and grant source → allowed records and fields → actual result → enforcement site (`file:line`). Include unchanged consumers. Include this table even if another finding already blocks approval.
+3. **Blocking Findings:** numbered list — title, `file:line`, concrete proof/reproduction, minimal fix.
+4. **Non-Blocking Findings:** concise bullets if any.
+5. **Confirmed Clean:** 2–4 bullets naming what you explicitly checked and verified safe.
