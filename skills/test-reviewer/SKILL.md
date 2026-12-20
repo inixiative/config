@@ -26,6 +26,12 @@ Blind comparisons expose those shortcuts. Per-case scores reveal older catches l
 
 ## Output Format
 
-Pin the versions and settings. Give one row per case and version with planned and completed attempts, catches by severity, misses, false alarms and unresolved items. Explain each changed verdict with evidence.
+Pin the versions and settings. For each case and version, list planned and completed attempts, unresolved items and the verified outcomes. Explain changed verdicts with evidence.
+
+Recompute totals from those rows before reporting. For each version separately, count each attempt once within its group.
+
+- On defect cases, blocking catches + advisory catches + misses must equal scored defect attempts.
+- For targeted false alarms, divide controls that raised the complaint by scored correct-control attempts only. Count unrelated findings separately.
+- For both groups, scored + unresolved must match planned attempts. Show any gaps and exclude unresolved attempts from rates.
 
 Check the stated goal and each preservation criterion separately. Surface lost catches, severity regressions and new false alarms even when totals improve. Withhold a clean recommendation on those regressions or missing required evidence. A tie on detection can support a demonstrated wording benefit. Report limited samples as such. Return the result without changing a prompt or enabling a pass.
