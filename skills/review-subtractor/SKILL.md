@@ -33,7 +33,10 @@ For every new module, route, table/column, store, flag, option, or wrapper:
 2. **Fresh-eyes rebuild:** knowing everything we know now, if we built this from scratch in one pass, would this piece exist? If not, cut it.
 3. **One concept, one place:** is one rule or invariant enforced in two places? Collapse it to one structural site.
 4. **Cutout elimination:** does this add a bypass flag, escape hatch, or special-case mode to paper over a caller mismatch? Delete the cutout and fix the general rule.
-5. **Atomic files & function decomposition (blocking, `R-2026-11-23-01`):** splitting a grab-bag file into atomic single-responsibility files is a primary bug- and cutout-detection tool, not cosmetic polish — hidden bugs, dead branches, wrong-layer guards, and cutouts stay invisible inside 300–400 line modules. Treat as **blocking** any file that mixes distinct responsibilities (e.g. pure AST/condition helpers crammed at the top of a Prisma service file, or validation + AST construction + DB orchestration in one module) or any dense multi-phase mega-function (>~80 lines executing multiple distinct stages). Run the **atomic-split smell test**: *if each responsibility lived in its own focused file, what helpers/constants would look immediately misplaced in this consumer file, what duplicated lookups or dead branches would jump out, and what wrong-layer guards would become obvious?*
+5. **Atomic files and functions (`R-2026-11-23-01`).** Block files mixing independent responsibilities and dense functions combining independent stages. A behavior can be essential and still be in the wrong file.
+   - Follow each new or relocated decision from its caller to the rule it applies. Compare the closest sibling, including unchanged files. What would change the rule without changing the caller, or the caller without changing the rule?
+   - When responsibilities diverge, name the owner, the smallest move and what stays behind. If the diff introduces a new owner, check which parts of its job remain at the old site. Recommend a move or explain the invariant that justifies keeping them apart.
+   - Keep steps enforcing one invariant together. Neither file length nor a private helper alone justifies a split. Recheck the proposed split for lost guarantees and forwarding wrappers.
 6. **Module depth & step-by-step readability:** does each atomic module hide real complexity behind a clean interface, rather than being either a shallow pass-through wrapper or a monolithic grab bag?
 
 ## Rules
@@ -47,4 +50,4 @@ For every new module, route, table/column, store, flag, option, or wrapper:
 1. **Verdict:** `APPROVE` or `REQUEST_CHANGES`
 2. **Superseded / Stale Parts Audited:** every changed invariant/mechanism traced across the touched subsystem, listing stale files, fallbacks, helpers, branches, routes, or tests to delete (or explicitly confirming none remain).
 3. **Proposed Deletions / Collapses:** each with target path/concept, what replaces it, estimated surface reduction, and whether blocking.
-4. **Tested & Survived:** the main new and surviving pieces you challenged and why they genuinely earn their keep.
+4. **Tested & Survived:** for the pieces challenged, justify both the behavior and its location. Cite the closest sibling or explain why none fits. Identify any independent decision still embedded in the caller. A deleted file alone proves nothing about where its work went.

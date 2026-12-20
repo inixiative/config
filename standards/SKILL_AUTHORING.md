@@ -29,7 +29,9 @@ When an agent holds the *why*, it makes sound judgment calls on cases the skill 
 
 ### Replay Missed Issues
 
-Replay the previous and revised skills in fresh sessions with the same task, diff and surrounding code, including unchanged callers. Keep expected findings private. Include a similar correct case and a change from another area held out while writing the instructions. Verify each verdict against the code or a reproduction. Record catches, misses, false alarms and unresolved claims separately with the feedback. If the reviewer lacked context, test that separately from wording changes.
+Trace the session from the original task through the reviewed revision, actual verdict and scope to the user’s correction and the eventual fix. Mark missing evidence. Separate a miss from a skipped or narrow pass, an ignored finding, a question, a preference or a changed requirement. Fix the step that failed.
+
+Define the expected catch and false alarms first. Replay both skills in fresh sessions with identical pre-fix inputs, diff and unchanged callers. Keep answers private, include a correct control and hold out a different area. Check verdicts against source or a reproduction. Record catches, misses, false alarms and unresolved claims separately. Test missing context independently of wording.
 
 ---
 
