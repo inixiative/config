@@ -14,6 +14,7 @@
   ],
   "ecosystem": {
     "@inixiative/config": "0.5.288",
+    "@inixiative/globals": "0.1.0",
     "@inixiative/field-map": "0.1.1",
     "@inixiative/json-rules": "3.16.0",
     "@inixiative/permissions": "0.30.0",
@@ -22,7 +23,9 @@
     "@inixiative/prisma-map": "0.4.1",
     "@inixiative/atlas": "0.6.0",
     "@inixiative/gloss": "0.1.1",
-    "@inixiative/api-client": "0.2.8"
+    "@inixiative/api-client": "0.2.8",
+    "@inixiative/prisma-ddl": "0.2.0",
+    "@inixiative/prisma-raw-where": "0.2.1"
   },
   "agentic": {
     "@inixiative/signet": "0.37.0",

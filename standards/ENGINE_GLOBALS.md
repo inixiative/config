@@ -1,51 +1,54 @@
 # Engine Globals
 
-When inixiative libraries should use process-wide defaults vs. instance/call options, and how to package them cleanly. Pair with [ENGINEERING_DOCTRINE.md](ENGINEERING_DOCTRINE.md) and [CODE_STYLE.md](CODE_STYLE.md).
+When an inixiative library uses a realm-wide setting or a shared value, and how. Both primitives live in [`@inixiative/globals`](https://github.com/inixiative/globals). Pair with [ENGINEERING_DOCTRINE.md](ENGINEERING_DOCTRINE.md) and [CODE_STYLE.md](CODE_STYLE.md).
 
 ---
 
 ## 1. Decision Rule
 
-| Situation | Configuration owner |
+| Situation | Use |
 |---|---|
-| Per-client, per-adapter, per-connection, per-tenant, or per-request capability (e.g. a Prisma adapter's SQL provider) | The instance or call itself — **never** a process global |
-| Library built on `@inixiative/json-rules` needing process-wide defaults for pure/stateless APIs (`check`, `toPrisma`, `toSql`, `validateRule`, UI filter defaults) | Registered namespace in `@inixiative/json-rules`'s `engineGlobals` |
-| Standalone library with one or two defaults | Plain options or a configured factory (`createX(options)`) |
-| Standalone library genuinely requiring shared mutable defaults across duplicate or dual-loaded installs | Versioned `globalThis` holder matching the `{ get, set, with, reset }` contract (rare — prefer options/factory first) |
+| A capability of one client, adapter, connection, tenant or request (e.g. a Prisma adapter's SQL provider) | An option on that instance or call, **never** a global |
+| A default the app chooses once and every call reads | A setting in `engineGlobals` |
+| A registry, `WeakMap` or other value that duplicate installs and ESM/CJS copies must share | `realmSingleton` |
+| A slot that code replaces while it runs (e.g. a daemon's port hook) | Neither. Keep it where it is owned |
 
-**Configure at app boot, never per request or per SSR render.** `engineGlobals` is shared per JS realm (Workers and isolates stay independent); mutating it inside a request or React render leaks across concurrent users. Call-site options override globals when one call needs a different value, and UI hooks read globals as bootstrap configuration rather than as a reactive store.
+**Set at boot, override in a block.** `engineGlobals.set` changes what every caller in the realm reads, so it runs at app boot and throws inside a block. For one piece of work use `engineGlobals.with` (synchronous) or `engineGlobals.withAsync`. UI hooks read settings as bootstrap configuration, not as a reactive store.
 
 ---
 
-## 2. Extending `@inixiative/json-rules` (`registerEngineGlobals`)
+## 2. Adding a Library's Settings
 
-1. **Peer dependency:** Declare `@inixiative/json-rules` in `peerDependencies` so TypeScript `declare module` augmentation resolves to one package copy across consumers.
-2. **Dedicated `engineGlobals.ts`:** Hold `declare module '@inixiative/json-rules'` and a root-exported `Pick` alias in one file so `tsup` retains the augmentation in `.d.ts` / `.d.cts`:
+1. **Peer dependency:** declare `@inixiative/globals` in `peerDependencies`, so every library's `declare module` merges into one copy of the types.
+2. **One `src/engineGlobals.ts`:** hold the declaration, the registration and a root-exported type alias. The alias keeps the declaration in the bundled `.d.ts`; leave it out when another root export from that file already does.
 
 ```ts
-// src/engineGlobals.ts
-import { type EngineGlobalValues, engineGlobals, registerEngineGlobals } from '@inixiative/json-rules';
+import { type EngineGlobalDefaults, engineGlobals, registerEngineGlobals } from '@inixiative/globals';
 
-declare module '@inixiative/json-rules' {
+declare module '@inixiative/globals' {
   interface EngineGlobalValues { 'myLib.maxDepth': number }
 }
 
-export type MyLibEngineGlobals = Pick<EngineGlobalValues, 'myLib.maxDepth'>;
+export type MyLibEngineGlobals = EngineGlobalDefaults<'myLib'>;
 
-registerEngineGlobals('myLib', { maxDepth: 8 });
-export const defaultMaxDepth = (): number => engineGlobals.get('myLib.maxDepth');
+registerEngineGlobals('myLib', { maxDepth: 8 }, { maxDepth: assertPositiveInteger });
+
+export const maxDepth = (): number => engineGlobals.get('myLib.maxDepth');
 ```
 
-3. **Keep types and runtime registration wired separately:** Re-export `export type { MyLibEngineGlobals } from './engineGlobals'` from `src/index.ts`, and call the exported reader helper (or call `registerEngineGlobals` beside the reader) so `"sideEffects": false` tree-shaking never drops registration. Register at module init outside any `engineGlobals.with(...)` scope.
-4. **Verify built declarations:** Check the built `dist/index.d.ts` / `dist/index.d.cts` output from a consumer typecheck or test — source-tree `tsc` misses bundled `.d.ts` regressions.
-5. **Respect the store contract (`@inixiative/json-rules`):** Treat `get()` values as read-only; validate new settings eagerly on `set`/`with`; `with()` is strictly synchronous (restores on throw, rejects thenables, cannot cancel already-scheduled async work).
+3. **Read through the registering module,** so tree-shaking cannot drop the registration. `get` throws for a setting no loaded library registers.
+4. **Validate in the library that owns the setting,** with a validator. `@inixiative/globals` knows no library.
+5. **Split `exports` types by `import` and `require`:** one shared `types` gives a CommonJS consumer the ESM declarations, and the library's settings do not typecheck there.
+6. **Typecheck a consumer of the built package,** one `.mts` and one `.cts` file that import it by name and set its settings. The source tree does not show a lost declaration.
 
 ---
 
-## 3. Rare Standalone Stores
+## 3. Realm Singletons
 
-If a standalone library without `@inixiative/json-rules` genuinely needs a shared realm-wide store across duplicate or ESM/CJS dual-loaded copies:
+```ts
+const specs = realmSingleton('@inixiative/my-lib/specs@1', () => new WeakMap<object, Spec>());
+```
 
-- Key the holder on `globalThis` with `Symbol.for('@inixiative/<pkg>/engineGlobals@<compatVersion>')`.
-- `@<compatVersion>` tracks **store-shape compatibility**, not npm package major (e.g. `@inixiative/json-rules` 4.x uses `@3`); bump it whenever the stored runtime container or entry shape changes incompatibly.
-- Expose the exact `{ get, set, with, reset }` contract above rather than inventing a parallel API.
+- Write keys as `@inixiative/<package>/<name>@<version>`. The version tracks the value's shape and behavior, not the npm version; raise it when an older copy could not read the value.
+- A library that only needs `realmSingleton` declares `@inixiative/globals` as a regular dependency: copies share the value without sharing types.
+- Never hand-write a `globalThis[Symbol.for(...)]` holder.
