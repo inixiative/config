@@ -299,7 +299,7 @@ exit 0`,
     'curl',
     `for url; do :; done; name="\${url#https://registry.npmjs.org/}"; file="${registry}/$(echo "$name" | tr / _)"
 [ -f "$file" ] || exit 22
-[ -f "$file.lags" ] && { rm "$file.lags"; echo '{"versions":{}}'; exit 0; }
+[ -f "$file.lags" ] && { rm "$file.lags"; echo '<html>busy</html>'; exit 0; }
 printf '{"versions":{%s}}' "$(sed 's/.*/"&":{}/' "$file" | paste -s -d , -)"`,
   );
   shim('gh', 'exit 1');

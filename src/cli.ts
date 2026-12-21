@@ -407,9 +407,14 @@ if (command === 'train') {
   }
   // As `ready` holds every other repo: the train commits these files, or puts them back at HEAD.
   const edited = git(packageRoot, 'status', '--porcelain', '--untracked-files=no').stdout.trim();
-  if (edited && !dryRun) {
-    console.error(`✗ this config checkout has uncommitted changes — commit them first:\n${edited}`);
-    process.exit(1);
+  if (edited) {
+    if (!dryRun) {
+      console.error(
+        `✗ this config checkout has uncommitted changes — commit them first:\n${edited}`,
+      );
+      process.exit(1);
+    }
+    console.log('⚠ this config checkout has uncommitted changes — a real train refuses to start');
   }
   const plan = trainPlan(dir, manifest, lanes);
   if (plan.lanes.every((lane) => lane.checkouts.length === 0) && plan.consumers.length === 0) {
@@ -1413,6 +1418,15 @@ function currentBranch(cwd: string): string {
   return git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
 }
 
+/** An edge or proxy can answer 200 with a page that is not the document. */
+function namesVersion(body: string, version: string): boolean {
+  try {
+    return version in JSON.parse(body).versions;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Whether installs can resolve this version, waiting while npm holds it for processing. It reads the
  * abbreviated document `bun install` resolves from: `npm view` reads the full one, which can name a
@@ -1426,14 +1440,15 @@ function servedByRegistry(name: string, version: string): boolean {
       [
         '--silent',
         '--fail',
+        '--max-time',
+        '30',
         '--header',
         'Accept: application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*',
         `https://registry.npmjs.org/${name}`,
       ],
       { encoding: 'utf8', maxBuffer: 64 * 2 ** 20 },
     );
-    if (document.status === 0 && version in (JSON.parse(document.stdout).versions ?? {}))
-      return true;
+    if (document.status === 0 && namesVersion(document.stdout, version)) return true;
     if (Date.now() >= deadline) return false;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000);
   }
