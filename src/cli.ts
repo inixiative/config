@@ -549,9 +549,6 @@ if (command === 'train') {
     ).status;
   };
 
-  /** A template repo's postinstall generates code (a minute each time); its check does it again. */
-  const withoutCodegen = { ...process.env, SKIP_POSTINSTALL_CODEGEN: '1' };
-
   /** Re-lock onto the blessed set and, unless told otherwise, run the repo's own check. */
   const relockAndCheck = (checkout: Checkout, check = true) =>
     effect(`re-lock ${checkout.name}${check ? ' and run its check' : ''}`, undefined, () => {
@@ -560,7 +557,6 @@ if (command === 'train') {
         spawnSync('bun', ['install', ...flags], {
           cwd: checkout.dir,
           stdio: NON_INTERACTIVE_STDIO,
-          env: withoutCodegen,
         }).status === 0;
       if (!install() && !install('--no-cache')) {
         throw new Abort(`bun install failed in ${checkout.name}`);
@@ -572,7 +568,6 @@ if (command === 'train') {
         spawnSync('bun', ['update', ...names], {
           cwd,
           stdio: NON_INTERACTIVE_STDIO,
-          env: withoutCodegen,
         });
       }
       if (check && runRepoCheck(checkout.dir) !== 0) {
@@ -1412,15 +1407,27 @@ function currentBranch(cwd: string): string {
   return git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
 }
 
-/** The registry can lag a publish by seconds; a version the train records must be one it serves. */
-// npm now holds new versions for processing ("may take a few minutes") before serving them.
+/**
+ * Whether installs can resolve this version, waiting while npm holds it for processing. It reads the
+ * abbreviated document `bun install` resolves from: `npm view` reads the full one, which can name a
+ * version minutes before the abbreviated one does.
+ */
 function servedByRegistry(name: string, version: string): boolean {
   const deadline = Date.now() + 15 * 60_000;
   while (true) {
-    const view = spawnSync('npm', ['view', `${name}@${version}`, 'version', '--prefer-online'], {
-      encoding: 'utf8',
-    });
-    if (view.status === 0 && view.stdout.trim() === version) return true;
+    const document = spawnSync(
+      'curl',
+      [
+        '--silent',
+        '--fail',
+        '--header',
+        'Accept: application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*',
+        `https://registry.npmjs.org/${name}`,
+      ],
+      { encoding: 'utf8', maxBuffer: 64 * 2 ** 20 },
+    );
+    if (document.status === 0 && version in (JSON.parse(document.stdout).versions ?? {}))
+      return true;
     if (Date.now() >= deadline) return false;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000);
   }

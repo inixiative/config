@@ -167,8 +167,9 @@ describe('train --dry-run', () => {
     expect(out).toContain(`would publish @inixiative/signet@`);
     expect(out).toContain(`would publish @inixiative/kcp@`);
     expect(out).toContain(`would publish @inixiative/foundry@`);
-    expect(out).toContain('would re-lock kingdom and run its check');
-    expect(out).toContain('would commit its package.json files + bun.lock in kingdom');
+    expect(out).toContain('would re-lock @inixiative/oracle and run its check');
+    expect(out).toContain('would commit its package.json files + bun.lock in @inixiative/oracle');
+    expect(out).not.toContain('kingdom');
     expect(out).not.toContain('branch train/');
     expect(out).toContain('would check and publish @inixiative/config@');
     expect(out).toContain('dry run complete');
@@ -292,6 +293,14 @@ esac`,
 "run worktree:destroy") exec "${realGit}" worktree remove --force ".worktrees/$3" ;;
 esac
 exit 0`,
+  );
+  // The registry's install document: every published version of the package the URL names.
+  shim(
+    'curl',
+    `for url; do :; done; name="\${url#https://registry.npmjs.org/}"; file="${registry}/$(echo "$name" | tr / _)"
+[ -f "$file" ] || exit 22
+[ -f "$file.lags" ] && { rm "$file.lags"; echo '{"versions":{}}'; exit 0; }
+printf '{"versions":{%s}}' "$(sed 's/.*/"&":{}/' "$file" | paste -s -d , -)"`,
   );
   shim('gh', 'exit 1');
   shim('git', `if [ "$1" = fetch ]; then exit 0; fi\nexec "${realGit}" "$@"`);
@@ -655,6 +664,16 @@ describe('two-phase blessing', () => {
       `@inixiative/foundry: ${adoption} — incomplete (check failed, and train:adopt changed nothing)`,
     );
     expect(calls()).not.toMatch(/check runs under bounded \(in .*\.worktrees/);
+  }, 60_000);
+
+  test('a publish waits for the document installs read, not the one npm view reads', () => {
+    const { train, registry, calls } = offlineTrain();
+    write(join(registry, '@inixiative_archive.lags'), '');
+    const { status, out } = train();
+    expect(status).toBe(0);
+    expect(out).toContain('candidate @inixiative/archive@0.19.0');
+    const asked = calls().match(/curl .*@inixiative\/archive /g) ?? [];
+    expect(asked.length).toBe(2);
   }, 60_000);
 
   test('a config publish that fails leaves its checkout as it was, and the next train ships it', () => {
