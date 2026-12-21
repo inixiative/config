@@ -167,8 +167,8 @@ describe('train --dry-run', () => {
     expect(out).toContain(`would publish @inixiative/signet@`);
     expect(out).toContain(`would publish @inixiative/kcp@`);
     expect(out).toContain(`would publish @inixiative/foundry@`);
-    expect(out).toContain('would re-lock @inixiative/oracle and run its check');
-    expect(out).toContain('would commit its package.json files + bun.lock in @inixiative/oracle');
+    expect(out).toContain('would re-lock oracle and run its check');
+    expect(out).toContain('would commit its package.json files + bun.lock in oracle');
     expect(out).not.toContain('kingdom');
     expect(out).not.toContain('branch train/');
     expect(out).toContain('would check and publish @inixiative/config@');
