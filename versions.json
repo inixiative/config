@@ -39,19 +39,6 @@
     "@inixiative/foundry-acp": "0.1.13"
   },
   "consumers": {
-    "inixiative/template": {
-      "lanes": [
-        "primitives",
-        "agentic"
-      ]
-    },
-    "inixiative/kingdom": {
-      "lanes": [
-        "primitives",
-        "agentic"
-      ],
-      "upstream": "inixiative/template"
-    },
     "inixiative/oracle": {
       "lanes": [
         "agentic"
