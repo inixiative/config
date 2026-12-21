@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import {
   cpSync,
   mkdirSync,
@@ -32,12 +32,6 @@ const clone = (fixture: string): string => {
   cpSync(join(fixtures, fixture), dir, { recursive: true });
   return dir;
 };
-
-beforeAll(() => {
-  for (const fixture of ['consumer-node', 'consumer-react']) {
-    rmSync(join(fixtures, fixture, 'bun.lock'), { force: true });
-  }
-});
 
 const readPkg = (dir: string) => JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
 

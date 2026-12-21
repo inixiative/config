@@ -1,10 +1,13 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, renameSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, renameSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const repoRoot = join(import.meta.dir, '..');
-const fixtures = join(import.meta.dir, 'fixtures');
+/** Installed in a copy laid out like the repo, so no other test copies its node_modules. */
+const root = mkdtempSync(join(tmpdir(), 'inixiative-resolution-'));
+const fixtures = join(root, 'test', 'fixtures');
 
 const run = (command: string[], cwd: string) => {
   const result = spawnSync(command[0], command.slice(1), { cwd, encoding: 'utf8' });
@@ -21,14 +24,14 @@ const must = (command: string[], cwd: string, label: string) => {
 
 beforeAll(() => {
   must(['bun', 'run', 'build'], repoRoot, 'build');
-  must(['bun', 'pm', 'pack', '--ignore-scripts'], repoRoot, 'pack');
-  const tarball = readdirSync(repoRoot).find(
-    (name) => name.endsWith('.tgz') && name !== 'config.tgz',
-  );
-  if (tarball) renameSync(join(repoRoot, tarball), join(repoRoot, 'config.tgz'));
+  must(['bun', 'pm', 'pack', '--ignore-scripts', '--destination', root], repoRoot, 'pack');
+  const tarball = readdirSync(root).find((name) => name.endsWith('.tgz'));
+  if (!tarball) throw new Error('pack wrote no tarball');
+  renameSync(join(root, tarball), join(root, 'config.tgz'));
   for (const fixture of ['consumer-node', 'consumer-react']) {
-    rmSync(join(fixtures, fixture, 'node_modules'), { recursive: true, force: true });
-    rmSync(join(fixtures, fixture, 'bun.lock'), { force: true });
+    cpSync(join(import.meta.dir, 'fixtures', fixture), join(fixtures, fixture), {
+      recursive: true,
+    });
     must(['bun', 'install'], join(fixtures, fixture), `bun install in ${fixture}`);
   }
 }, 240000);
