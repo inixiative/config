@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.293",
+    "@inixiative/config": "0.5.294",
     "@inixiative/globals": "0.1.0",
     "@inixiative/field-map": "0.1.1",
     "@inixiative/json-rules": "3.16.0",
@@ -29,11 +29,11 @@
   },
   "agentic": {
     "@inixiative/signet": "0.37.0",
-    "@inixiative/integrations": "0.7.0",
+    "@inixiative/integrations": "0.9.1",
     "@inixiative/infra": "0.3.8",
     "@inixiative/kcp": "0.3.1",
     "@inixiative/archive": "0.38.0",
-    "@inixiative/agent-session": "0.28.0",
+    "@inixiative/agent-session": "0.30.1",
     "@inixiative/foundry-core": "0.5.27",
     "@inixiative/foundry": "0.5.27",
     "@inixiative/foundry-acp": "0.1.13"
@@ -62,8 +62,6 @@
   "candidates": {
     "@inixiative/json-rules": "4.13.0",
     "@inixiative/field-map": "0.2.0",
-    "@inixiative/agent-session": "0.30.1",
-    "@inixiative/integrations": "0.9.1",
     "@inixiative/permissions": "1.3.0"
   }
 }
