@@ -60,6 +60,7 @@
   },
   "holds": {},
   "candidates": {
-    "@inixiative/agent-session": "0.31.0"
+    "@inixiative/agent-session": "0.31.0",
+    "@inixiative/field-map": "0.3.0"
   }
 }
