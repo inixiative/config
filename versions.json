@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.298",
+    "@inixiative/config": "0.5.299",
     "@inixiative/globals": "0.1.0",
     "@inixiative/field-map": "0.2.0",
     "@inixiative/json-rules": "4.14.0",
@@ -24,7 +24,7 @@
     "@inixiative/atlas": "0.6.0",
     "@inixiative/gloss": "0.1.1",
     "@inixiative/api-client": "0.2.8",
-    "@inixiative/prisma-ddl": "0.3.0",
+    "@inixiative/prisma-ddl": "0.4.0",
     "@inixiative/prisma-raw-where": "0.2.2"
   },
   "agentic": {
