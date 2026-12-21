@@ -21,6 +21,7 @@ It never runs `train` and never merges a config PR. Why: the train pushes config
 3. **Run the agentic train.** `bun src/cli.ts train ~/code/inixiative --lane=agentic --dry-run`, read the plan, then the same with `--push` in place of `--dry-run`. The agentic lane needs no ask (R-2026-11-20-02).
    Then read its summary for what it could not do, and finish each:
    - **A rejected push** (a repo's `main` moved while the train ran). The train names it and still pushes the rest. In each repo ahead of origin: rebase the train's commits onto origin, run the full check, push.
+   - **Config published but not committed.** Its hook refused the commit: commit `package.json`, `versions.json` and `test/fixtures` as they stand, and push. Until then the next train refuses to start.
    - **A skipped checkout** (dirty or diverged). Untracked files that belong to no session's work, such as tool logs, are a queue row to get them ignored; anything else is its owner's, so message them.
 4. **Finish adoptions.** For each incomplete adoption branch the summary lists, make the mechanical fix, run that repo's full `bun run check`, merge once green, then run the train again so it blesses.
 5. **Primitives rows.** Run `train --lane=primitives --dry-run` only. Put its plan on the row, set the row to `waiting on Aron`, and ask with `set_status needs-you`. Run the real lane only after he says so in that thread.

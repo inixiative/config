@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readdirSync, renameSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, renameSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 const repoRoot = join(import.meta.dir, '..');
 /** Installed in a copy laid out like the repo, so no other test copies its node_modules. */
@@ -23,15 +23,19 @@ const must = (command: string[], cwd: string, label: string) => {
 };
 
 beforeAll(() => {
-  must(['bun', 'run', 'build'], repoRoot, 'build');
-  must(['bun', 'pm', 'pack', '--ignore-scripts', '--destination', root], repoRoot, 'pack');
+  // Built in the copy too: other test files run this repo's own dist while these do.
+  const generated = ['node_modules', 'dist', '.git', '.worktrees', 'bun.lock', 'config.tgz'];
+  cpSync(repoRoot, root, {
+    recursive: true,
+    filter: (path) => !generated.includes(basename(path)),
+  });
+  symlinkSync(join(repoRoot, 'node_modules'), join(root, 'node_modules'));
+  must(['bun', 'run', 'build'], root, 'build');
+  must(['bun', 'pm', 'pack', '--ignore-scripts'], root, 'pack');
   const tarball = readdirSync(root).find((name) => name.endsWith('.tgz'));
   if (!tarball) throw new Error('pack wrote no tarball');
   renameSync(join(root, tarball), join(root, 'config.tgz'));
   for (const fixture of ['consumer-node', 'consumer-react']) {
-    cpSync(join(import.meta.dir, 'fixtures', fixture), join(fixtures, fixture), {
-      recursive: true,
-    });
     must(['bun', 'install'], join(fixtures, fixture), `bun install in ${fixture}`);
   }
 }, 240000);

@@ -676,6 +676,22 @@ describe('two-phase blessing', () => {
     expect(asked.length).toBe(2);
   }, 60_000);
 
+  test('publishing config runs its full check', () => {
+    const { scripts } = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));
+    expect(scripts.prepublishOnly).toStartWith('bun run check && ');
+  });
+
+  test('a config checkout with uncommitted changes stops the train before it starts', () => {
+    const { train, bom, config, calls } = offlineTrain();
+    const hold = { ...bom(), holds: { '@inixiative/archive': { below: '0.19.0', reason: 'x' } } };
+    write(join(config, 'versions.json'), hold);
+    const { status, out } = train();
+    expect(status).toBe(1);
+    expect(out).toContain('uncommitted changes');
+    expect(bom()).toEqual(hold);
+    expect(calls()).not.toContain('npm publish');
+  }, 60_000);
+
   test('a config publish that fails leaves its checkout as it was, and the next train ships it', () => {
     const { train, bom, config, registry } = offlineTrain();
     const head = gitOut(config, 'rev-parse', 'HEAD');

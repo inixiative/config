@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import {
   admits,
   BOUNDED_CHECK,
@@ -27,9 +27,13 @@ import {
 const manifest = loadManifest();
 const fixtures = join(import.meta.dir, 'fixtures');
 
+/** A fixture as committed: an install or lock left in the shared directory stays behind. */
 const clone = (fixture: string): string => {
   const dir = mkdtempSync(join(tmpdir(), 'inixiative-config-'));
-  cpSync(join(fixtures, fixture), dir, { recursive: true });
+  cpSync(join(fixtures, fixture), dir, {
+    recursive: true,
+    filter: (path) => !['node_modules', 'bun.lock'].includes(basename(path)),
+  });
   return dir;
 };
 
@@ -124,17 +128,17 @@ describe('parseJsonc', () => {
 
 describe('check on clean fixtures', () => {
   test('consumer-node has no findings', () => {
-    const { findings } = inspect(join(fixtures, 'consumer-node'), manifest);
+    const { findings } = inspect(clone('consumer-node'), manifest);
     expect(findings).toEqual([]);
   });
 
   test('consumer-react has no findings', () => {
-    const { findings } = inspect(join(fixtures, 'consumer-react'), manifest);
+    const { findings } = inspect(clone('consumer-react'), manifest);
     expect(findings).toEqual([]);
   });
 
   test('workspace has no findings', () => {
-    const { findings } = inspect(join(fixtures, 'workspace'), manifest);
+    const { findings } = inspect(clone('workspace'), manifest);
     expect(findings).toEqual([]);
   });
 });
@@ -586,9 +590,7 @@ describe('workspace members', () => {
   });
 
   test('a repo without workspaces still reports only its root', () => {
-    expect(inspect(join(fixtures, 'consumer-node'), manifest).packagePaths).toEqual([
-      'package.json',
-    ]);
+    expect(inspect(clone('consumer-node'), manifest).packagePaths).toEqual(['package.json']);
   });
 });
 

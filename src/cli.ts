@@ -405,6 +405,12 @@ if (command === 'train') {
     }
     console.log('⚠ this config checkout is behind origin — the plan uses a stale blessed set');
   }
+  // As `ready` holds every other repo: the train commits these files, or puts them back at HEAD.
+  const edited = git(packageRoot, 'status', '--porcelain', '--untracked-files=no').stdout.trim();
+  if (edited && !dryRun) {
+    console.error(`✗ this config checkout has uncommitted changes — commit them first:\n${edited}`);
+    process.exit(1);
+  }
   const plan = trainPlan(dir, manifest, lanes);
   if (plan.lanes.every((lane) => lane.checkouts.length === 0) && plan.consumers.length === 0) {
     console.error(`✗ no ecosystem repos found under ${dir}`);
@@ -1225,8 +1231,8 @@ if (command === 'train') {
   if (failed.length > 0) console.log(`failed: ${failed.join(', ')}`);
 
   // The BOM names the new state, so this package ships last: its own version blessed in the
-  // BOM, the fixtures following the blessed set, check, commit, publish. A version committed
-  // ahead of npm is a release whose publish failed: ship it even when nothing new was blessed.
+  // BOM, the fixtures following the blessed set, check and publish, commit. A version committed
+  // ahead of npm ships even when nothing new was blessed.
   const remoteVersion = npmLatest('@inixiative/config');
   const unpublished = remoteVersion !== null && compare(ownVersion(), remoteVersion) > 0;
   if (bomDirty || unpublished) {
