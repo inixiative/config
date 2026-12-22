@@ -167,10 +167,11 @@ describe('train --dry-run', () => {
     expect(out).toContain(`would publish @inixiative/signet@`);
     expect(out).toContain(`would publish @inixiative/kcp@`);
     expect(out).toContain(`would publish @inixiative/foundry@`);
-    expect(out).toContain('would re-lock kingdom and run its check');
-    expect(out).toContain('would commit its package.json files + bun.lock in kingdom');
+    expect(out).toContain('would re-lock oracle and run its check');
+    expect(out).toContain('would commit its package.json files + bun.lock in oracle');
+    expect(out).not.toContain('kingdom');
     expect(out).not.toContain('branch train/');
-    expect(out).toContain('would publish @inixiative/config@');
+    expect(out).toContain('would check and publish @inixiative/config@');
     expect(out).toContain('dry run complete');
 
     const mutating = calls.filter((call) =>
@@ -198,7 +199,7 @@ describe('train --dry-run', () => {
  * check fails while it carries `needs-adopt` and lacks `adopted` (which its `train:adopt` writes,
  * beside a `drift.pending.json` recording). Marker files committed in a repo change that:
  * `adopt-fails` makes `train:adopt` exit 1 after writing the recording, `adopt-touches-pkg` makes
- * it edit package.json, `check-always-fails` fails the check whatever `train:adopt` wrote,
+ * it edit package.json, `adopt-writes-nothing` makes it pass and write nothing, `check-always-fails` fails the check whatever `train:adopt` wrote,
  * `check-writes` makes the check leave an artifact, `check-hangs` makes it hang in a worktree.
  */
 const offlineTrain = () => {
@@ -271,7 +272,8 @@ const offlineTrain = () => {
 view) spec="$2"; name="\${spec%@*}"; version="\${spec##*@}"; file="${registry}/$(echo "$name" | tr / _)"
   [ -f "$file" ] || exit 1
   if [ "$version" = latest ]; then tail -n 1 "$file"; else grep -qx "$version" "$file" && echo "$version" || exit 1; fi ;;
-publish) set -- $("${process.execPath}" -e 'const p = require(process.cwd() + "/package.json"); console.log(p.name, p.version)')
+publish) case "$PWD" in */config) [ -f "${registry}/refuses-config" ] && exit 1 ;; esac
+  set -- $("${process.execPath}" -e 'const p = require(process.cwd() + "/package.json"); console.log(p.name, p.version)')
   echo "$2" >> "${registry}/$(echo "$1" | tr / _)" ;;
 *) exit 1 ;;
 esac`,
@@ -283,13 +285,22 @@ esac`,
   [ -f check-writes ] && touch check-artifact.txt
   case "$PWD" in *.worktrees*) [ -f check-hangs ] && exec sleep 30 ;; esac
   [ -f check-always-fails ] && exit 1; [ -f needs-adopt ] && [ ! -f adopted ] && { touch generated.txt; exit 1; }; exit 0 ;;
-"run train:adopt") touch drift.pending.json
+"run train:adopt") [ -f adopt-writes-nothing ] && exit 0
+  touch drift.pending.json
   [ -f adopt-touches-pkg ] && sed -i.bak 's/"version": "0.5.0"/"version": "0.5.0-adopt"/' package.json && rm -f package.json.bak
   [ -f adopt-fails ] && exit 1; [ -f apps/api/.env.local ] && touch adopted ;;
 "run worktree:create") exec "${realGit}" worktree add -q -b "$4" ".worktrees/$(echo "$4" | tr / -)" "$3" ;;
 "run worktree:destroy") exec "${realGit}" worktree remove --force ".worktrees/$3" ;;
 esac
 exit 0`,
+  );
+  // The registry's install document: every published version of the package the URL names.
+  shim(
+    'curl',
+    `for url; do :; done; name="\${url#https://registry.npmjs.org/}"; file="${registry}/$(echo "$name" | tr / _)"
+[ -f "$file" ] || exit 22
+[ -f "$file.lags" ] && { rm "$file.lags"; echo '<html>busy</html>'; exit 0; }
+printf '{"versions":{%s}}' "$(sed 's/.*/"&":{}/' "$file" | paste -s -d , -)"`,
   );
   shim('gh', 'exit 1');
   shim('git', `if [ "$1" = fetch ]; then exit 0; fi\nexec "${realGit}" "$@"`);
@@ -464,6 +475,34 @@ describe('two-phase blessing', () => {
     expect(out).toContain('deleted train/adopt-archive-0.18.5');
   }, 60_000);
 
+  test('a push one repo refuses does not hold back the others', () => {
+    const { train, at, config } = offlineTrain();
+    const origins = join(dirname(config), 'origins');
+    for (const [name, dir] of [
+      ['config', config],
+      ['archive', at('archive')],
+      ['foundry', at('foundry')],
+      ['oracle', at('oracle')],
+    ] as const) {
+      const bare = join(origins, `${name}.git`);
+      run(dir, realGit, 'init', '-q', '--bare', '-b', 'main', bare);
+      if (gitOut(dir, 'remote') === 'origin')
+        run(dir, realGit, 'remote', 'set-url', '--push', 'origin', bare);
+      else run(dir, realGit, 'remote', 'add', 'origin', bare);
+      run(dir, realGit, 'push', '-q', '-u', 'origin', 'main');
+    }
+    const refuse = join(origins, 'oracle.git', 'hooks', 'pre-receive');
+    write(refuse, '#!/bin/sh\nexit 1\n');
+    chmodSync(refuse, 0o755);
+    const { status, out } = train('--push');
+    expect(status).toBe(1);
+    expect(out).toContain('the other repos are still pushed');
+    expect(gitOut(join(origins, 'config.git'), 'log', '-1', '--format=%s', 'main')).toBe(
+      'chore: candidate @inixiative/archive@0.19.0 — 1.0.1',
+    );
+    expect(gitOut(join(origins, 'foundry.git'), 'branch', '--list', adoption)).not.toBe('');
+  }, 60_000);
+
   /** Commit a marker file on foundry's main, as the repo's own state before the train runs. */
   const mark = (dir: string, file: string) => {
     write(join(dir, file), '');
@@ -609,9 +648,64 @@ describe('two-phase blessing', () => {
   test("every check the train runs is the machine's one full check", () => {
     const { train, at, config, calls } = offlineTrain();
     train();
-    for (const dir of [at('archive'), at('foundry'), at('oracle'), config])
+    for (const dir of [at('archive'), at('foundry'), at('oracle')])
       expect(calls()).toContain(`check runs under bounded (in ${realpathSync(dir)})`);
     expect(calls()).toMatch(/check runs under bounded \(in .*\.worktrees/);
+    // Config's own check is `npm publish`'s prepublishOnly, so the train doesn't run it as well.
+    expect(calls()).not.toContain(`check runs under bounded (in ${realpathSync(config)})`);
+    expect(calls()).toContain(`npm publish (in ${realpathSync(config)})`);
+  }, 60_000);
+
+  test('a check that failed is not run again when train:adopt changed nothing', () => {
+    const { train, at, calls } = offlineTrain();
+    mark(at('foundry'), 'adopt-writes-nothing');
+    const { out } = train();
+    expect(out).toContain(
+      `@inixiative/foundry: ${adoption} — incomplete (check failed, and train:adopt changed nothing)`,
+    );
+    expect(calls()).not.toMatch(/check runs under bounded \(in .*\.worktrees/);
+  }, 60_000);
+
+  test('a publish waits for the document installs read, not the one npm view reads', () => {
+    const { train, registry, calls } = offlineTrain();
+    write(join(registry, '@inixiative_archive.lags'), '');
+    const { status, out } = train();
+    expect(status).toBe(0);
+    expect(out).toContain('candidate @inixiative/archive@0.19.0');
+    const asked = calls().match(/curl .*@inixiative\/archive /g) ?? [];
+    expect(asked.length).toBe(2);
+  }, 60_000);
+
+  test('publishing config runs its full check', () => {
+    const { scripts } = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));
+    expect(scripts.prepublishOnly).toStartWith('bun run check && ');
+  });
+
+  test('a config checkout with uncommitted changes stops the train before it starts', () => {
+    const { train, bom, config, calls } = offlineTrain();
+    const hold = { ...bom(), holds: { '@inixiative/archive': { below: '0.19.0', reason: 'x' } } };
+    write(join(config, 'versions.json'), hold);
+    const { status, out } = train();
+    expect(status).toBe(1);
+    expect(out).toContain('uncommitted changes');
+    expect(bom()).toEqual(hold);
+    expect(calls()).not.toContain('npm publish');
+  }, 60_000);
+
+  test('a config publish that fails leaves its checkout as it was, and the next train ships it', () => {
+    const { train, bom, config, registry } = offlineTrain();
+    const head = gitOut(config, 'rev-parse', 'HEAD');
+    write(join(registry, 'refuses-config'), '');
+    const failed = train();
+    expect(failed.status).toBe(1);
+    expect(failed.out).toContain('publish failed for @inixiative/config');
+    expect(gitOut(config, 'rev-parse', 'HEAD')).toBe(head);
+    expect(gitOut(config, 'status', '--porcelain')).toBe('');
+
+    rmSync(join(registry, 'refuses-config'));
+    const second = train();
+    expect(second.out).toContain('published: @inixiative/config@1.0.1');
+    expect(bom().candidates).toEqual({ '@inixiative/archive': '0.19.0' });
   }, 60_000);
 
   test('a dry run says how an adoption would be decided', () => {

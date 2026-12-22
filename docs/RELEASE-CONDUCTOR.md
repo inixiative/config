@@ -20,9 +20,9 @@ It never runs `train` and never merges a config PR. Why: the train pushes config
 2. **Merge queued config PRs.** Green ones only: merge `main` in, run `bun run check`, merge. One that is red or conflicts goes back to its owner (below).
 3. **Run the agentic train.** `bun src/cli.ts train ~/code/inixiative --lane=agentic --dry-run`, read the plan, then the same with `--push` in place of `--dry-run`. The agentic lane needs no ask (R-2026-11-20-02).
    Then read its summary for what it could not do, and finish each:
-   - **A rejected push** (a repo's `main` moved while the train ran). The train stops pushing at the first one, so every repo after it is unpushed too. In each repo ahead of origin: push; where it is rejected, rebase the train's commits onto origin, run the full check, push.
+   - **A rejected push** (a repo's `main` moved while the train ran). The train names it and still pushes the rest. In each repo ahead of origin: rebase the train's commits onto origin, run the full check, push.
+   - **Config published but not committed.** Its hook refused the commit: commit `package.json`, `versions.json` and `test/fixtures` as they stand, and push. Until then the next train refuses to start.
    - **A skipped checkout** (dirty or diverged). Untracked files that belong to no session's work, such as tool logs, are a queue row to get them ignored; anything else is its owner's, so message them.
-   - **A failed install.** In a template-based repo run `scripts/setup/sync-env.sh` first: a missing env key fails `postinstall`.
 4. **Finish adoptions.** For each incomplete adoption branch the summary lists, make the mechanical fix, run that repo's full `bun run check`, merge once green, then run the train again so it blesses.
 5. **Primitives rows.** Run `train --lane=primitives --dry-run` only. Put its plan on the row, set the row to `waiting on Aron`, and ask with `set_status needs-you`. Run the real lane only after he says so in that thread.
 6. **Update the queue.** Set each row's state. Delete a row once its version is blessed and every repo that depends on it is on it.
@@ -47,8 +47,7 @@ Set the row to `handed back`, with the failing command and the first failing lin
 - The full check on the exact commit before anything merges; never `check:all` on this machine.
 - Never bypass a hook, force-push, or use `git stash`.
 - Never print a secret. A publish that asks for a one-time code is a `needs-you`.
-- Template gets only the train's own re-lock commit. Any other template change is a PR for Aron.
-- A Kingdom re-lock deploys api and worker from `main` by itself; deploy web, admin and superadmin to Vercel when the re-lock moved a package they import.
+- Template, Kingdom and Tribe are not in the train (Aron, 2026-12-21, R-2026-12-21-08). Never re-lock, check or push them for a release, and never hold a package for them.
 - Check `~/code/inixiative/COORDINATION.md` before touching a repo another session holds, and note the train there while it runs.
 
 ## The queue

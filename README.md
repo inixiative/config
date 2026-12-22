@@ -210,9 +210,9 @@ Excerpt of [`versions.json`](./versions.json) (truncated to representative entri
     "lefthook": "2.1.9"
   },
   "required": ["@biomejs/biome", "typescript", "@types/bun"],
-  "ecosystem": { "@inixiative/config": "0.5.298", "@inixiative/globals": "0.1.0" },
-  "agentic": { "@inixiative/signet": "0.37.0" },
-  "consumers": { "inixiative/template": { "lanes": ["primitives", "agentic"] } },
+  "ecosystem": { "@inixiative/config": "0.5.302", "@inixiative/globals": "0.1.0" },
+  "agentic": { "@inixiative/signet": "0.38.0" },
+  "consumers": { "inixiative/oracle": { "lanes": ["agentic"] } },
   "holds": {},
   "candidates": { "@inixiative/agent-session": "0.31.0" }
 }
@@ -220,7 +220,7 @@ Excerpt of [`versions.json`](./versions.json) (truncated to representative entri
 
 - **`bun`, `toolchain`, `required`:** Exact pins for the Bun runtime (`.bun-version` and `packageManager`) and the five toolchain packages. `required` lists the toolchain packages every repo must declare at its root (`lefthook` is checked separately for git repos).
 - **`ecosystem` and `agentic`:** A lane is an ordered group of packages that `train` releases together; `ecosystem` holds the `primitives` lane's blessed package set (plus `@inixiative/config`), and `agentic` holds the `agentic` lane's blessed set (`primitives` ships first, and `agentic` builds on it).
-- **`consumers`, `candidates`, `holds`:** Consumer repos (apps that publish no package) keyed by `owner/repo` (with `lanes` and optional `upstream` ordering), newly published candidate versions awaiting adoption, and holds that keep a breaking version line out of the blessed set until lifted.
+- **`consumers`, `candidates`, `holds`:** Private consumer repos that follow the blessed sets without publishing, keyed by `owner/repo` (with `lanes` and optional `upstream` ordering; Template, Kingdom, and Tribe are not train consumers — each takes the blessed set with `sync` and its own full check), newly published candidate versions awaiting adoption, and holds that keep a breaking version line out of the blessed set until lifted.
 
 Example `holds` entry (`holds` is empty when none apply):
 
@@ -259,11 +259,11 @@ Pass `--lane=primitives` or `--lane=agentic` to restrict either command to one r
 - **`scan [root]`:** Discovers every lane package and consumer checkout under `root` (skipping linked git worktrees), fetches `origin`, warns on non-default branches and unmerged `origin/claude/*` branches, and runs `check`'s manifest inspection on each checkout, exiting `1` if any checkout drifted, is behind `origin`, or is missing or ambiguous.
 - **`train [root]`:** Runs the dependency-ordered release cascade from a git checkout of `inixiative/config` (`bun src/cli.ts train ...`):
   1. **Checkout guard:** Outside `--dry-run`, refuses to run from a `bunx`/`npm` copy (with `--dry-run`, it warns and prints the plan).
-  2. **Locks and origin check:** Outside `--dry-run`, takes `~/.inixiative/train.lock` and holds one slot from the machine check-slot pool ([Bounded check runner](#bounded-check-runner)); then fetches `origin` and refuses a checkout behind `origin` (with `--dry-run`, it warns and continues).
-  3. **Publish to `candidates`:** Walks each lane in dependency order, bumping ranges, re-locking, running each repo's check (2-hour, `24 GiB` backstop), publishing packages ahead of npm, and recording them under `candidates`.
-  4. **Adoption branches:** A dependent whose check fails against candidates gets an isolated `train/adopt-<pkg>-<version>` worktree branch (running the dependent's own `train:adopt` `package.json` script if it declares one; the check after `train:adopt` is bounded by `--adopt-check-timeout`, default `1800` seconds, while `train:adopt` itself has no timeout).
-  5. **Promote and ship config last:** Candidates accepted by every dependent promote into their lane, and `@inixiative/config` publishes last so `versions.json` names the new state.
-  6. **Push on demand:** Pushes commits and adoption branches only when `--push` is passed.
+  2. **Locks and origin check:** Outside `--dry-run`, takes `~/.inixiative/train.lock` and holds one slot from the machine check-slot pool ([Bounded check runner](#bounded-check-runner)); then fetches `origin` and refuses a config checkout that is dirty or behind `origin` (with `--dry-run`, it warns and continues).
+  3. **Publish to `candidates`:** Walks each lane in dependency order, bumping ranges, re-locking, running each repo's check (2-hour, `24 GiB` backstop), publishing packages ahead of npm, waiting for npm's abbreviated install document to list the new version, and recording them under `candidates`.
+  4. **Adoption branches:** A dependent whose check fails against candidates gets an isolated `train/adopt-<pkg>-<version>` worktree branch (running the dependent's own `train:adopt` `package.json` script if it declares one — a script that writes nothing marks the adoption incomplete immediately; the check after `train:adopt` is bounded by `--adopt-check-timeout`, default `1800` seconds, while `train:adopt` itself has no timeout).
+  5. **Promote and ship config last:** Candidates accepted by every dependent promote into their lane, and `@inixiative/config` publishes last (running `check` once via `prepublishOnly`) and commits only after npm accepts the publish so no commit names a version npm lacks.
+  6. **Push on demand:** Pushes commits and adoption branches only when `--push` is passed; a refused push on one repo is reported while the remaining repos still push.
 
 Excerpt of `--dry-run` output:
 
@@ -337,8 +337,6 @@ jobs:
 
 `lib-ci.yml` pins Bun from `.bun-version`, optionally caches a path via `cache-path` and `cache-key` inputs, installs with `bun install --frozen-lockfile`, runs `bunx inixiative-config check .`, and runs `bun run check`.
 
-## Footprint and license
-
-**Footprint (`package.json` `0.5.298`):** 5,247 lines (199 KB) of production TypeScript across 14 files in `src/`; 4,162 lines (170 KB) across 12 test files (206 tests).
+## License
 
 MIT licensed. Bundled fonts under `theme/fonts/` are licensed under SIL OFL 1.1; see [`theme/fonts/LICENSES.md`](./theme/fonts/LICENSES.md).

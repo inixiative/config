@@ -405,6 +405,17 @@ if (command === 'train') {
     }
     console.log('⚠ this config checkout is behind origin — the plan uses a stale blessed set');
   }
+  // As `ready` holds every other repo: the train commits these files, or puts them back at HEAD.
+  const edited = git(packageRoot, 'status', '--porcelain', '--untracked-files=no').stdout.trim();
+  if (edited) {
+    if (!dryRun) {
+      console.error(
+        `✗ this config checkout has uncommitted changes — commit them first:\n${edited}`,
+      );
+      process.exit(1);
+    }
+    console.log('⚠ this config checkout has uncommitted changes — a real train refuses to start');
+  }
   const plan = trainPlan(dir, manifest, lanes);
   if (plan.lanes.every((lane) => lane.checkouts.length === 0) && plan.consumers.length === 0) {
     console.error(`✗ no ecosystem repos found under ${dir}`);
@@ -565,7 +576,10 @@ if (command === 'train') {
         checkout.dir,
         inspect(checkout.dir, target()).findings,
       )) {
-        spawnSync('bun', ['update', ...names], { cwd, stdio: NON_INTERACTIVE_STDIO });
+        spawnSync('bun', ['update', ...names], {
+          cwd,
+          stdio: NON_INTERACTIVE_STDIO,
+        });
       }
       if (check && runRepoCheck(checkout.dir) !== 0) {
         throw new CheckFailed(`check failed in ${checkout.name}`);
@@ -824,6 +838,11 @@ if (command === 'train') {
               if (!adopted) {
                 reason = 'train:adopt failed';
                 console.log(`⚠ train:adopt failed in ${checkout.name} — ${leftOut}`);
+              } else if (!produced) {
+                reason = 'check failed, and train:adopt changed nothing';
+                console.log(
+                  `⚠ train:adopt changed nothing in ${checkout.name}, so its check would fail again — ${branch} carries the re-lock only and needs work before it merges`,
+                );
               } else {
                 const check = runRepoCheck(branchCheckout.dir, adoptCheckTimeout);
                 if (check !== 0) {
@@ -1217,11 +1236,12 @@ if (command === 'train') {
   if (failed.length > 0) console.log(`failed: ${failed.join(', ')}`);
 
   // The BOM names the new state, so this package ships last: its own version blessed in the
-  // BOM, the fixtures following the blessed set, check, commit, publish. A version committed
-  // ahead of npm is a release whose publish failed: ship it even when nothing new was blessed.
+  // BOM, the fixtures following the blessed set, check and publish, commit. A version committed
+  // ahead of npm ships even when nothing new was blessed.
   const remoteVersion = npmLatest('@inixiative/config');
   const unpublished = remoteVersion !== null && compare(ownVersion(), remoteVersion) > 0;
   if (bomDirty || unpublished) {
+    const ownFiles = ['package.json', 'versions.json', 'test/fixtures'];
     let version = ownVersion();
     if (remoteVersion !== null && compare(version, remoteVersion) <= 0) {
       version = bumpPatch(remoteVersion);
@@ -1247,9 +1267,14 @@ if (command === 'train') {
         }
       },
     );
-    effect('run bun run check in @inixiative/config', undefined, () => {
-      if (runRepoCheck(packageRoot) !== 0) {
-        console.error('✗ check failed in @inixiative/config — aborting before publish');
+    // Published before it is committed: `prepublishOnly` runs the one full check on this tree, and a
+    // failed publish leaves no commit naming a version npm lacks, which would make every repo's lock
+    // look stale to the next train. What it recorded, the next train finds on npm again.
+    effect(`check and publish @inixiative/config@${version} to npm`, undefined, () => {
+      const publish = spawnSync('npm', ['publish'], { cwd: packageRoot, stdio: 'inherit' });
+      if (publish.status !== 0) {
+        git(packageRoot, 'checkout', '--quiet', 'HEAD', '--', ...ownFiles);
+        console.error('✗ publish failed for @inixiative/config — its files are back at HEAD');
         process.exit(1);
       }
     });
@@ -1262,9 +1287,7 @@ if (command === 'train') {
         .join('; ') || 'release'
     } — ${version}`;
     effect(`commit "${message}" in @inixiative/config`, undefined, () => {
-      spawnSync('git', ['add', '--', 'package.json', 'versions.json', 'test/fixtures'], {
-        cwd: packageRoot,
-      });
+      spawnSync('git', ['add', '--', ...ownFiles], { cwd: packageRoot });
       if (spawnSync('git', ['diff', '--cached', '--quiet'], { cwd: packageRoot }).status === 0)
         return;
       const commit = spawnSync('git', ['commit', '-m', message], {
@@ -1272,14 +1295,17 @@ if (command === 'train') {
         stdio: NON_INTERACTIVE_STDIO,
       });
       if (commit.status !== 0) {
-        console.error('✗ commit failed in @inixiative/config — aborting before publish');
+        console.error(
+          `✗ @inixiative/config@${version} is published but its commit failed — commit ${ownFiles.join(', ')} by hand`,
+        );
         process.exit(1);
       }
     });
-    effect(`publish @inixiative/config@${version} to npm`, undefined, () => {
-      const publish = spawnSync('npm', ['publish'], { cwd: packageRoot, stdio: 'inherit' });
-      if (publish.status !== 0 || !servedByRegistry('@inixiative/config', version)) {
-        console.error('✗ publish failed for @inixiative/config');
+    effect(`wait for npm to serve @inixiative/config@${version}`, undefined, () => {
+      if (!servedByRegistry('@inixiative/config', version)) {
+        console.error(
+          `✗ npm accepted @inixiative/config@${version} but the registry does not serve it`,
+        );
         process.exit(1);
       }
       console.log(`published: @inixiative/config@${version} — the BOM names the new state`);
@@ -1337,10 +1363,12 @@ if (command === 'train') {
     for (const { dir: repoDir, branch } of adoptionBranches)
       console.log(`  ${repoDir} (${branch})`);
   } else if (commandLine.push) {
+    const unpushed = new Set<string>();
     for (const repoDir of committed) {
       if (spawnSync('git', ['push'], { cwd: repoDir, stdio: NON_INTERACTIVE_STDIO }).status !== 0) {
-        console.error(`✗ push failed in ${repoDir}`);
-        process.exit(1);
+        console.error(`✗ push failed in ${repoDir} — the other repos are still pushed`);
+        failed.push(basename(repoDir));
+        unpushed.add(repoDir);
       }
     }
     for (const { dir: repoDir, branch, output } of adoptionBranches) {
@@ -1353,6 +1381,7 @@ if (command === 'train') {
       }
     }
     for (const repoDir of moved) {
+      if (unpushed.has(repoDir)) continue;
       git(repoDir, 'fetch', '--quiet', '--prune', 'origin');
       const { local, remote } = superseded(repoDir);
       const gone = new Set<string>();
@@ -1367,7 +1396,7 @@ if (command === 'train') {
       }
       if (gone.size > 0) console.log(`🧹 ${repoDir}: deleted ${[...gone].join(', ')}`);
     }
-    console.log(`pushed: ${committed.size + adoptionBranches.length} repos`);
+    console.log(`pushed: ${committed.size - unpushed.size + adoptionBranches.length} repos`);
   } else if (committed.size > 0 || adoptionBranches.length > 0) {
     console.log('train does not push without --push — review its commits, then push:');
     for (const repoDir of committed) console.log(`  git -C ${repoDir} push`);
@@ -1389,15 +1418,37 @@ function currentBranch(cwd: string): string {
   return git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
 }
 
-/** The registry can lag a publish by seconds; a version the train records must be one it serves. */
-// npm now holds new versions for processing ("may take a few minutes") before serving them.
+/** An edge or proxy can answer 200 with a page that is not the document. */
+function namesVersion(body: string, version: string): boolean {
+  try {
+    return version in JSON.parse(body).versions;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether installs can resolve this version, waiting while npm holds it for processing. It reads the
+ * abbreviated document `bun install` resolves from: `npm view` reads the full one, which can name a
+ * version minutes before the abbreviated one does.
+ */
 function servedByRegistry(name: string, version: string): boolean {
   const deadline = Date.now() + 15 * 60_000;
   while (true) {
-    const view = spawnSync('npm', ['view', `${name}@${version}`, 'version', '--prefer-online'], {
-      encoding: 'utf8',
-    });
-    if (view.status === 0 && view.stdout.trim() === version) return true;
+    const document = spawnSync(
+      'curl',
+      [
+        '--silent',
+        '--fail',
+        '--max-time',
+        '30',
+        '--header',
+        'Accept: application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*',
+        `https://registry.npmjs.org/${name}`,
+      ],
+      { encoding: 'utf8', maxBuffer: 64 * 2 ** 20 },
+    );
+    if (document.status === 0 && namesVersion(document.stdout, version)) return true;
     if (Date.now() >= deadline) return false;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000);
   }
