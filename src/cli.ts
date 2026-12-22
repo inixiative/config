@@ -68,7 +68,7 @@ try {
   if (!(error instanceof UsageError)) throw error;
   console.error(`✗ ${error.message}`);
   console.error(
-    'Usage: inixiative-config check [dir] [--preset=base|node|react]\n       inixiative-config sync [dir] [--preset=base|node|react] [--force] [--no-install]\n       inixiative-config standards [dir] [--check]\n       inixiative-config scan [root] [--lane=primitives|agentic]\n       inixiative-config train [root] [--lane=primitives|agentic] [--push] [--dry-run]\n       inixiative-config ports [project]\n       inixiative-config terms [dir] [--write-baseline]\n       inixiative-config go-style [dir] [--write-baseline]\n       inixiative-config bounded [--minutes=40] [--memory-gb=12] [--wait-minutes=240] -- <command…>',
+    'Usage: inixiative-config check [dir] [--preset=base|node|react]\n       inixiative-config sync [dir] [--preset=base|node|react] [--force] [--no-install]\n       inixiative-config standards [dir] [--check]\n       inixiative-config scan [root] [--lane=primitives|agentic]\n       inixiative-config train [root] [--lane=primitives|agentic] [--push] [--dry-run] [--adopt-check-timeout=<seconds>]\n       inixiative-config ports [project]\n       inixiative-config terms [dir] [--write-baseline]\n       inixiative-config go-style [dir] [--write-baseline]\n       inixiative-config separated-keys [dir] [--write-baseline]\n       inixiative-config bounded [--minutes=40] [--memory-gb=12] [--wait-minutes=240] -- <command…>',
   );
   process.exit(2);
 }
