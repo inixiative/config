@@ -11,7 +11,7 @@ Parallel machinery is the biggest source of drift across a multi-repo codebase. 
 
 ## Scope
 
-Your scope is the **entire package, lower-level `@inixiative/*` libraries, standard utilities (`lodash-es`), and sibling repos** — never just the diff in isolation.
+Your scope is the **entire package, lower-level `@inixiative/*` libraries, standard utilities (`es-toolkit` core), and sibling repos** — never just the diff in isolation.
 
 ## Procedure
 
@@ -26,7 +26,7 @@ Your scope is the **entire package, lower-level `@inixiative/*` libraries, stand
    - Compare what each caller consumes with what the shared helper loads. Count expensive reads even when concurrent or cached. Check whether a bounded result can omit the very record the decision needs. Preserve fresh reads across locks and other changes in validity.
 2. **Judge the diff against the inventory:**
    - Flag parallel implementations and avoidable repeated work.
-   - Flag hand-rolled object/collection transforms where `lodash-es` already provides the operation (`docs/standards/CODE_STYLE.md` §3).
+   - Flag hand-rolled object/collection transforms where `es-toolkit` core already provides the operation (`docs/standards/CODE_STYLE.md` §3), and flag any `lodash`/`lodash-es` or `es-toolkit/compat` imports.
    - Flag the same job implemented in two repositories — **one repo owns it, the others consume it**.
 3. **Enforce "run before claiming it doesn't fit":**
    - For each near-match, cite both call sites. Compare the triggers, how each identifies affected records, what gets shared, and when each result becomes valid. Try an input that should trigger one path but leave the other alone. Name exactly which step can be shared and which guarantee would be lost by merging the rest.
