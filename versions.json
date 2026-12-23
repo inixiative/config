@@ -13,13 +13,13 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.314",
+    "@inixiative/config": "0.5.315",
     "@inixiative/globals": "0.1.0",
     "@inixiative/field-map": "0.3.0",
     "@inixiative/json-rules": "4.14.0",
-    "@inixiative/permissions": "1.5.0",
+    "@inixiative/permissions": "1.5.1",
     "@inixiative/transitions": "0.11.0",
-    "@inixiative/rules-builder": "0.42.1",
+    "@inixiative/rules-builder": "0.42.2",
     "@inixiative/prisma-map": "0.4.1",
     "@inixiative/atlas": "0.6.0",
     "@inixiative/gloss": "0.1.1",
