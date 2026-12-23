@@ -48,6 +48,7 @@ export const UNIVERSAL_SKILLS = [
   'catch-up',
   'cleanup-scan',
   'code-walkthrough',
+  'dont-be-lazy',
   'improve-reviewer',
   'labeling',
   'no-slop-writing',
