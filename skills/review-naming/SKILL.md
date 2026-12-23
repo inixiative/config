@@ -19,7 +19,7 @@ Audit every file name, type, function, variable, parameter, schema field, route,
 2. **Codebase concept reuse:** search the repository and lower libraries for each concept. If an established term already exists, use it instead of inventing a new one.
 3. **Verbs match behavior:**
    - Read a changed public API beside its closest sibling, even if the name survived. Test what the verb promises on a second call and across supported modes. Separate the wrapper’s behavior from the underlying primitive. Flag contradictions and treat equally accurate alternatives as preferences.
-   - `fetch*` for I/O reads; noun phrase (no verb) for pure in-memory lookups; `*OrThrow` when absence throws; **no new `get*`**.
+   - `fetch*` for I/O reads; noun phrase (no verb) for pure in-memory lookups; **no `*OrThrow`** on our own names (absence throws by default; a library's `findUniqueOrThrow` stays); **no new `get*`**.
    - `make*` returns a function/handler/handle; `create*` writes records or builds adapter clients; `register*` mutates a registry; `define*` declares metadata only; `validate*`/`assert*` throws on failure; `is*`/`has*`/`can*` returns boolean.
 4. **Literal, sentence-like labels:** read each name aloud as a short sentence. Rename anything cryptic, mechanism-focused, metaphorical, or misdescribing what the code actually does.
 5. **Full model names in interfaces:** exported names, parameters, schema fields, and API payloads use full model names (never abbreviations in public contracts).
