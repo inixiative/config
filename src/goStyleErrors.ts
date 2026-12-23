@@ -30,7 +30,6 @@ const INSTEAD: Record<GoStyleErrorRuleId, string> = {
 };
 
 const isErrorName = (name: string): boolean => /Error$/.test(name);
-const isValidatorName = (name: string): boolean => /(?:validate|validation)/i.test(name);
 
 const makeSourceScanner = (ts: typeof TS) => {
   const isScopeBoundary = (node: TS.Node): boolean =>
@@ -342,7 +341,7 @@ const makeSourceScanner = (ts: typeof TS) => {
               );
               flaggedErrorReturn = true;
             }
-            if (hasOkErrorUnion(node.type) && !isValidatorName(name)) {
+            if (hasOkErrorUnion(node.type)) {
               record(
                 node,
                 'ok-error-union',
@@ -369,14 +368,12 @@ const makeSourceScanner = (ts: typeof TS) => {
         return;
       }
 
-      if (ts.isTypeAliasDeclaration(node) && !isValidatorName(node.name.text)) {
-        if (hasOkErrorUnion(node.type)) {
-          record(
-            node,
-            'ok-error-union',
-            `type ${node.name.text} is an { ok: true } | { ok: false, error } union`,
-          );
-        }
+      if (ts.isTypeAliasDeclaration(node) && hasOkErrorUnion(node.type)) {
+        record(
+          node,
+          'ok-error-union',
+          `type ${node.name.text} is an { ok: true } | { ok: false, error } union`,
+        );
       }
 
       if (ts.isCatchClause(node)) {

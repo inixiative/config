@@ -33,7 +33,7 @@ const errors = (dir: string): string[] =>
     .map((finding) => finding.message);
 
 describe('go-style errors: pass', () => {
-  test('clean throwing code, error factories, validators, non-error ok unions, caught rethrows, and test files pass', () => {
+  test('clean throwing code, error factories, non-error ok unions, caught rethrows, and test files pass', () => {
     const dir = createTempRepo({
       'src/clean.ts': `
         export class DomainError extends Error {}
@@ -44,11 +44,6 @@ describe('go-style errors: pass', () => {
           if (n <= 0) throw makeDomainError('must be positive');
           return n;
         };
-
-        export type ValidationResult = { ok: true } | { ok: false; errors: string[] };
-        export type RuleValidationResult = { ok: true } | { ok: false; errors: string[] };
-        export const validateInput = (x: string): { ok: true } | { ok: false; error: string } =>
-          x ? { ok: true } : { ok: false, error: 'empty' };
 
         export type Presence<T> = { ok: true; value: T } | { ok: false };
         export type LockResult = { ok: true; release: () => void } | { ok: false; heldBy: number };
@@ -267,7 +262,7 @@ describe('go-style errors: fail', () => {
     expect(found[2]).toContain('if (nested) throw nested (error-rethrow)');
   });
 
-  test('flags non-validator { ok: true } | { ok: false, error } functions, Readonly, and intersection arms', () => {
+  test('flags { ok: true } | { ok: false, error } functions, Readonly, and intersection arms', () => {
     const dir = createTempRepo({
       'src/a.ts': `
         export type ActionResult = { ok: true; id: string } | { ok: false; error: string };
@@ -286,6 +281,23 @@ describe('go-style errors: fail', () => {
     expect(found[0]).toContain('(ok-error-union)');
     expect(found[1]).toContain('type IntersectedResult');
     expect(found[2]).toContain('doWork returns an { ok: true } | { ok: false, error } union');
+  });
+
+  test('flags validators like any other function', () => {
+    const dir = createTempRepo({
+      'src/a.ts': `
+        export type RuleValidationResult = { ok: true } | { ok: false; errors: string[] };
+        export const validateInput = (x: string): { ok: true } | { ok: false; error: string } =>
+          x ? { ok: true } : { ok: false, error: 'empty' };
+      `,
+    });
+
+    const found = errors(dir);
+    expect(found).toHaveLength(2);
+    expect(found[0]).toContain('type RuleValidationResult');
+    expect(found[1]).toContain(
+      'validateInput returns an { ok: true } | { ok: false, error } union',
+    );
   });
 
   test('fails on stale, zero-count, duplicate, malformed, or exceeded baseline', () => {

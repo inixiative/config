@@ -20,7 +20,6 @@ Universal naming rules across all inixiative repositories. A second name for the
 |---|---|---|
 | `fetch*` | Any I/O read (database, cache, Redis, HTTP, filesystem) | `fetchUserById`, `fetchThroughCache` |
 | Noun phrase (no verb) | Pure in-memory lookup or derived value | `roleOf`, `ownerKeys`, `activeCandidates` |
-| `*OrThrow` | Lookup or fetch where absence throws instead of returning `null`/`undefined` | `fetchUserOrThrow` |
 | `make*` | Returns a function, handler, controller, middleware, or handle | `makeController`, `makeError`, `makeRateLimit` |
 | `create*` | Writes a persisted record or builds an adapter client | `createUser`, `createBillingClient` |
 | `register*` | Adds an entry to a registry | `registerRoute`, `registerHook` |
@@ -29,6 +28,8 @@ Universal naming rules across all inixiative repositories. A second name for the
 | `is*` / `has*` / `can*` | Pure boolean predicate | `isSuperadmin`, `canGrantEntitlement` |
 
 **No new `get*`:** use `fetch*` for I/O or a noun phrase for in-memory lookups.
+
+**No `*OrThrow`:** throwing when nothing is there is the normal case, so the suffix says nothing; a function that can come back empty says so in its return type. Names a library defines stay, such as Prisma's `findUniqueOrThrow` (R-2026-12-23-03).
 
 ---
 
