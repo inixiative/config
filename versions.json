@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.307",
+    "@inixiative/config": "0.5.308",
     "@inixiative/globals": "0.1.0",
     "@inixiative/field-map": "0.3.0",
     "@inixiative/json-rules": "4.14.0",
@@ -50,6 +50,7 @@
     "@inixiative/agent-session": "0.31.1",
     "@inixiative/integrations": "0.10.1",
     "@inixiative/json-rules": "4.15.0",
-    "@inixiative/signet": "0.38.1"
+    "@inixiative/signet": "0.38.1",
+    "@inixiative/archive": "0.38.2"
   }
 }
