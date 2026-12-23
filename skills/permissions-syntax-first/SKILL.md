@@ -58,7 +58,7 @@ An action rule (`ActionRule`) is one of:
 - `null`: terminal — only a held grant passes;
 - `{ rel: 'organization', action: 'own' }`: walk a hydrated to-one relation (dotted paths walk further: `'sourceSpace.organization'`) and ask an action there;
 - `{ any: [...] }` / `{ all: [...] }`;
-- `{ rule: <json-rules condition> }`: evaluated over the record and the supplied `actor:` rows (`actor:Acting.model`, `actor:User.*`, `actor:Token.*`). A condition reads any hydrated path (`field: 'integration.userId'`), compares to another path (`path: 'actor:User.id'`, with `exists` on the field beside it), and uses positive operators only (`equals`, `in`, comparisons; a null check takes an `exists` on its row's key beside it: `all: [id exists, role equals null]`). Negations, `isEmpty`, `notExists`, `if`/`then`/`else`, array and aggregate rules are refused (json-rules `validateRule(…, { positive: true })`).
+- `{ rule: <json-rules condition> }`: evaluated over the record and the supplied `actor:` rows (`actor:Acting.model`, `actor:User.*`, `actor:Token.*`). A condition reads any hydrated path (`field: 'integration.userId'`), compares to another path (`path: 'actor:User.id'`, with `exists` on the field beside it), and never holds on a missing value: `equals`, `in`, comparisons; a null check takes an `exists` on its row's key beside it (`all: [id exists, role equals null]`), and `notEquals` / `notIn` with literals take an `exists` on the same field beside them. Other negations, `isEmpty`, `notExists`, `if`/`then`/`else`, array and aggregate rules are refused (`validateActionRule`).
 
 The actor is `{ model: 'User' | 'Token', record }` (sanitized row). Rules read it by path; there are no binds and no other actor machinery.
 
@@ -66,8 +66,9 @@ Shared pieces already in `schema.ts` — reuse, don't re-derive:
 - `actorIsUser` (`actor:Acting.model == User`), `actorIsDelegateOfUser` (a token is acting and `actor:Token.ownerModel == User`);
 - `actorMayPerformActionOnOwner(action)`: walk a delegate's direct owner by `ownerModel`;
 - `roleHeldAtOwner`: the role on the row is one the actor holds at the direct owner (owner `own`, admin `manage`, member `operate`, viewer `read`, via `roleToStandardAction`);
-- `memberRowActions(tenant)`: a member row's `operate` and `leave` (`manage` on its user: reaching another tenancy through a user needs manage; `operate` on a user stays in that user's tenancy), `manage`/`own` (the tenant), `read`, `delegateFull`;
-- `memberRoleWrite(tenant)`: manage the tenant and hold there the role being set; `memberRemoval(tenant)` = `leave` or `memberRoleWrite`; `integrationRoleWrite`: `delegateFull` on its owner, or `manage` on the integration and the role held at its owner. Rules routes and controllers check, never named actions;
+- `memberRowActions(tenant)`: a member row's `operate` and `leave` (`manage` on its user: reaching another tenancy through a user needs manage; `operate` on a user stays in that user's tenancy), `manage`/`own` (the tenant), `read`, `delegateFull`, `changeEntitlements` (`memberRoleWrite`), `delete` (`leave` or `memberRoleWrite`);
+- `memberRoleWrite(tenant)`: manage the tenant and hold there the role being set. Routes never take it: they name the member row's action;
+- `integrationRoleWrite`: `delegateFull` on its owner, or `manage` on the integration and the role held at its owner. A rule a validator checks, not a named action;
 - `integrationAdministering` / `integrationAccess`, `actorMayCreateTokenAtOwnerWithRole` / `tokenAdministering`: integrations and tokens administered by their owner's kind (tenant: the tenant's roles; member: `operate` on the member row, the tenant owner reads and deletes; user: the user);
 - `delegateFull`: the person-only action on a delegate's owner that lets you set `full` (`validateFullGrant` checks it);
 - `actorManagesRecordUser(at)`: `{ rel: `${at}user`, action: 'manage' }` — the user, or a delegate of the user at manage or above;
@@ -75,7 +76,7 @@ Shared pieces already in `schema.ts` — reuse, don't re-derive:
 - `ownerModelIsOneOf(owners, at)` and `actorMayPerformActionOnOwner(action, at, owners)` with a path prefix (e.g. `'integration.'`): the one per-owner expansion; pass the owner models a rule covers instead of a separate gate.
 
 Other parts of the system (use them, don't parallel them):
-- `placeEntitlement` + `canGrantEntitlement` (library, over `schemaMap`) — the only check for writing entitlements, validity included; entitlements are `Entitlement` rows and change only through the holder's sub-resource (`GET …/:id/entitlements` lists rows with ids, `POST` with entries, `DELETE` with row ids) via the one writer `changeEntitlements`, every added entry and removed row through that check, never a record update;
+- `pseudoRecordsOfEntitlement` + `canGrantEntitlement` (library, over `schemaMap`) — the only check for writing entitlements, validity included; entitlements are `Entitlement` rows and change only through the holder's sub-resource (`GET …/:id/entitlements` lists rows with ids, `POST` with entries, `DELETE` with row ids) via the one writer `changeEntitlements`, every added entry through that check (a removed row gets none), never a record update;
 - `RulesRegistry` json-rules write rules, enforced by the rules hook — a row's own columns only (`full` takes no role; where `full` may be set). Nothing in a rules object reads an entitlement or its anchor. A non-full delegate with no role and no entitlements is not refused; it holds nothing. Don't call `validateRules` from controllers;
 - hydration / the lens — relations come from hydrating, never from copying keys;
 - the one `full` skip at install (`narrowOwnerPermissionsToDelegate`);
@@ -85,21 +86,26 @@ Other parts of the system (use them, don't parallel them):
 
 An action on something that does not exist yet, or on a collection, is checked on a **pseudo record of the model it is about**, placed under its owner, through the ordinary check:
 
-- **Create:** build the would-be row, hydrate it, check `create` on that model:
+- **Create:** declare `submodelPermission: 'create'` (or top-level `permission: 'create'`) on the route so `makeController` checks `'create'` on the pseudo record built from the validated input, or in a service outside a create route (`createProject`) call `validateRecordPermission(permix, 'project', pseudoRecord, 'create')`:
   ```ts
-  const standIn = await hydrate('token', { id: '', ...row } as HydratedRecord);
-  check(permix, rebacSchema, 'token', standIn, TokenAction.create);
+  createRoute({
+    model: Modules.organization,
+    submodel: Modules.token,
+    submodelPermission: 'create',
+    bodySchema: tokenCreateBodySchema,
+    responseSchema: tokenCreateResponseSchema,
+  });
   ```
-  The rule for creating a token lives on `db:token`, never on its owner (`token.create` on organization/space/user was the bug behind a bypass: stored actions on a member's organization entry satisfied it).
-- **Collections are pseudo records too** (user, 10-26): `validateSubmodelPermission(action)` checks the action on a pseudo record of the route's submodel under the loaded owner (from the polymorphism registry); it never reads the body. Lists that are really "which of these can I see" (spaces of an organization, member-shaped lists, customers, segment memberships, inquiries) stay a model check on the real owner until AUTH-008.
+  The rule for creating a token lives on `db:Token`, never on its owner (`token.create` on organization/space/user was the bug behind a bypass: stored actions on a member's organization entry satisfied it).
+- **Collections and creates are pseudo records too** (user, 10-26; deferred creates 12-22): a route's `submodelPermission: action` checks the action on a pseudo record of the route's submodel under the loaded owner (the relation `relationToOwner` finds) — in middleware (`validateSubmodelPermission`) for reads without reading the body, and post-validation in `makeController` (`validateDeferredCreatePermission`) for `create` routes so field-scoped entitlements and tenant rules see the validated input. Lists that are really "which of these can I see" (spaces of an organization, member-shaped lists, customers, segment memberships, inquiries) stay a model check on the real owner until AUTH-008.
 - **Role writes** (members, integrations) need the body, so they run in the controller: `memberRoleWrite` / `integrationRoleWrite` on the row as it is and on the row as it will be.
-- **Grants:** the library's `placeEntitlement` builds one pseudo record per kind the entry reaches, from the hydrated anchor down the path (each step's known foreign keys, each owner placed under the anchor), and `canGrantEntitlement` checks each action on every one. A polymorphic step reaches every kind that carries its keys (`organization` on an integration = the org's, its spaces', its members'); the `where`'s root leaves (the `where`, or each leaf of its top `all`) on the kind field narrow the first step's kinds, each checked with json-rules; the path already fixes the keys, so leaves on them narrow nothing. `canGrantEntitlement` is two passes: the writer's role table alone (no entitlements, no actor — person-only actions are never grantable), else one held entitlement passed on whole (same resource and anchor, actions held or lowered by pure delegation, `where` copied or narrowed, its granter still backing it). Held entitlements never combine.
+- **Grants:** the library's `pseudoRecordsOfEntitlement` builds one pseudo record per kind the entry reaches, from the hydrated anchor down the path (each step's known foreign keys, each owner placed under the anchor), and `canGrantEntitlement` checks each action on every one. A polymorphic step reaches every kind that carries its keys (`organization` on an integration = the org's, its spaces', its members'); the `where`'s root leaves (the `where`, or each leaf of its top `all`) on the kind field narrow the first step's kinds, each checked with json-rules; the path already fixes the keys, so leaves on them narrow nothing. `canGrantEntitlement` is two passes: the writer's role table alone (no entitlements, no actor — person-only actions are never grantable), else one held entitlement passed on whole (same resource and anchor, actions held or lowered by pure delegation, `where` copied or narrowed, its granter still backing it). Held entitlements never combine.
 
 ## 4. Rules from this branch (what went wrong and the syntax answer)
 
 | Built outside the system | The syntax answer |
 |---|---|
-| `token.create` copied onto six owner models | `create` on a pseudo record `db:token` |
+| `token.create` copied onto six owner models | `create` on a pseudo record `db:Token` |
 | actions named after other models (`organization.create` on user) | each action on its own model (test: a dotted action is named after its model) |
 | a `yours` action to hop to the integration | a path condition: `ownedByYouOrOrganizationOrSpaceYouManage('integration.')` |
 | `leave` as an alternative that skipped the role check | the role check always runs; "yours" is an extra requirement |
@@ -107,7 +113,7 @@ An action on something that does not exist yet, or on a collection, is checked o
 | deciding who is related to what by comparing `actor:` ids | an action on the record: acting as a member is `operate` on the member row; actor rules only gate person-only actions |
 | a role token acting as its member by default | `operate` on the member row: held by `full`, or given by hand as an entitlement |
 | write-time "ceiling" with a trim in `validateDelegateGrant` | `roleHeldAtOwner` + `memberRoleWrite`/`integrationRoleWrite` + `canGrantEntitlement` |
-| copying carried owner keys onto a pseudo record | hydrate the relation and read it |
+| hand-copying ancestor owner keys in a controller or service | let `injectAncestorOwnerKeys` and `hydrate` supply them across every axis |
 | explicit `validateRules` in controllers | the rules hook |
 | a library clause special-casing "conditional" actions | removed in 0.8: the owner walk already re-runs the rule's conditions |
 | `greaterRole` folded into one role check | two checks: the role-write rule on the row as it is and as it will be |
@@ -117,6 +123,7 @@ An action on something that does not exist yet, or on a collection, is checked o
 | narrowing what an entitlement reaches to patch a grant-check hole (direct owner, one branch per path) | the path names the anchor and axis, every kind on it is reached, the `where` narrows; the grant judges every kind it reaches |
 | an "own the tenant/anchor" escape hatch beside the grant check | the normal check on the placed pseudo record, nothing else |
 | `z.custom` / `.refine` on a schema object for rule validation | shape-only schemas; validation in a reusable body refinement |
+| multi-step write ops glued by opaque SHAs with a lens on step 1 | self-contained op carrying constrained fields directly (`R-2026-12-15-05`; see `integration-map` §5) |
 
 ## 4a. Principles, in the user's words
 
