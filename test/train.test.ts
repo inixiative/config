@@ -676,6 +676,37 @@ describe('two-phase blessing', () => {
     expect(asked.length).toBe(2);
   }, 60_000);
 
+  test('a package is checked once: its publish only builds', () => {
+    const { train, at, calls } = offlineTrain();
+    const pkg = JSON.parse(readFileSync(join(at('archive'), 'package.json'), 'utf8'));
+    write(join(at('archive'), 'package.json'), {
+      ...pkg,
+      scripts: { build: 'tsup', prepublishOnly: 'bun run check && bun run build' },
+    });
+    run(at('archive'), realGit, 'add', '-A');
+    run(
+      at('archive'),
+      realGit,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t',
+      'commit',
+      '-qm',
+      'scripts',
+    );
+    expect(train().status).toBe(0);
+    const archive = realpathSync(at('archive'));
+    const inArchive = calls()
+      .split('\n')
+      .filter((call) => call.endsWith(`(in ${archive})`) && /^(npm publish|bun run)/.test(call));
+    expect(inArchive).toEqual([
+      `bun run check (in ${archive})`,
+      `bun run build (in ${archive})`,
+      `npm publish --ignore-scripts (in ${archive})`,
+    ]);
+  }, 60_000);
+
   test('publishing config runs its full check', () => {
     const { scripts } = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf8'));
     expect(scripts.prepublishOnly).toStartWith('bun run check && ');

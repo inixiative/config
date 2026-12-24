@@ -256,6 +256,8 @@ Versions at or above `below` still publish when ahead of npm, but `train` never 
 
 Pass `--lane=primitives` or `--lane=agentic` to restrict either command to one release lane; omit `--lane` to run `primitives` then `agentic`.
 
+`inixiative-config release <package>@<version>` gets a merged, queued release out without running `train` yourself: it starts the [release conductor](docs/RELEASE-CONDUCTOR.md) as soon as it is free, waits until npm serves a config that lists the version, and exits `1` with the conductor's last message if the run ends without that. Run it from the config clone the train runs from.
+
 - **`scan [root]`:** Discovers every lane package and consumer checkout under `root` (skipping linked git worktrees), fetches `origin`, warns on non-default branches and unmerged `origin/claude/*` branches, and runs `check`'s manifest inspection on each checkout, exiting `1` if any checkout drifted, is behind `origin`, or is missing or ambiguous.
 - **`train [root]`:** Runs the dependency-ordered release cascade from a git checkout of `inixiative/config` (`bun src/cli.ts train ...`):
   1. **Checkout guard:** Outside `--dry-run`, refuses to run from a `bunx`/`npm` copy (with `--dry-run`, it warns and prints the plan).
@@ -273,7 +275,6 @@ dry run: nothing is installed, written, committed, published or pushed
   [dry-run] would commit its package.json files + bun.lock in @inixiative/permissions
   [dry-run] would publish @inixiative/permissions@1.5.0 to npm (npm has 1.4.0)
   ...
-  [dry-run] would write the candidates and blessings to versions.json
 ```
 
 ### Local port allocation (`ports`)
@@ -290,6 +291,7 @@ Run any command via `bunx @inixiative/config <command> ...` (`train` from a `bun
 | `inixiative-config sync [dir] [--preset=base\|node\|react] [--force] [--no-install]` | [`check` and `sync`](#check-and-sync) |
 | `inixiative-config standards [dir] [--check]` | [Standards and skills sync](#standards-and-skills-sync) |
 | `inixiative-config scan [root] [--lane=primitives\|agentic]` | [`scan` and `train`](#scan-and-train) |
+| `inixiative-config release <package>@<version>` | [`scan` and `train`](#scan-and-train) |
 | `inixiative-config train [root] [--lane=primitives\|agentic] [--push] [--dry-run] [--adopt-check-timeout=<seconds>]` | [`scan` and `train`](#scan-and-train) |
 | `inixiative-config ports [project]` | [Local port allocation](#local-port-allocation-ports) |
 | `inixiative-config terms [dir] [--write-baseline]` | [Ratcheting checks](#ratcheting-checks) |

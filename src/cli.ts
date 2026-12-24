@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
@@ -53,6 +54,8 @@ import {
   writeManifest,
 } from './lib';
 import { type Project, portsFor, projects } from './ports';
+import { isServedByRegistry } from './registry';
+import { isReleased, releaseThroughConductor } from './release';
 import { checkRetiredTerms, writeRetiredTermsBaseline } from './retiredTerms';
 import { checkSeparatedKeys, writeSeparatedKeysBaseline } from './separatedKeys';
 import { inspectStandards, resolveStandardsProfiles, syncStandards } from './standards';
@@ -68,7 +71,7 @@ try {
   if (!(error instanceof UsageError)) throw error;
   console.error(`✗ ${error.message}`);
   console.error(
-    'Usage: inixiative-config check [dir] [--preset=base|node|react]\n       inixiative-config sync [dir] [--preset=base|node|react] [--force] [--no-install]\n       inixiative-config standards [dir] [--check]\n       inixiative-config scan [root] [--lane=primitives|agentic]\n       inixiative-config train [root] [--lane=primitives|agentic] [--push] [--dry-run] [--adopt-check-timeout=<seconds>]\n       inixiative-config ports [project]\n       inixiative-config terms [dir] [--write-baseline]\n       inixiative-config go-style [dir] [--write-baseline]\n       inixiative-config separated-keys [dir] [--write-baseline]\n       inixiative-config bounded [--minutes=40] [--memory-gb=12] [--wait-minutes=240] -- <command…>',
+    'Usage: inixiative-config check [dir] [--preset=base|node|react]\n       inixiative-config sync [dir] [--preset=base|node|react] [--force] [--no-install]\n       inixiative-config standards [dir] [--check]\n       inixiative-config scan [root] [--lane=primitives|agentic]\n       inixiative-config train [root] [--lane=primitives|agentic] [--push] [--dry-run] [--adopt-check-timeout=<seconds>]\n       inixiative-config release <package>@<version>\n       inixiative-config ports [project]\n       inixiative-config terms [dir] [--write-baseline]\n       inixiative-config go-style [dir] [--write-baseline]\n       inixiative-config separated-keys [dir] [--write-baseline]\n       inixiative-config bounded [--minutes=40] [--memory-gb=12] [--wait-minutes=240] -- <command…>',
   );
   process.exit(2);
 }
@@ -122,6 +125,29 @@ if (command === 'ports') {
 const lanes: Lane[] = commandLine.lane ? [commandLine.lane] : [...LANES];
 
 const manifest = loadManifest();
+
+if (command === 'release') {
+  const [, name = '', version = ''] = /^(@?[^@]+)@(\d.*)$/.exec(positionals[0] ?? '') ?? [];
+  if (!version) {
+    console.error(
+      `✗ release takes a package and its version, e.g. @inixiative/signet@1.2.3; got ${positionals[0] ?? 'nothing'}`,
+    );
+    process.exit(2);
+  }
+  if (!isConfigCheckout(packageRoot)) {
+    console.error(`✗ run release from the config clone the train runs from, not ${packageRoot}`);
+    process.exit(2);
+  }
+  const stopped = await releaseThroughConductor(() => isReleased(name, version)).catch(
+    (error: Error) => error.message,
+  );
+  if (stopped) console.error(`✗ ${name}@${version} is not released: ${stopped}`);
+  else
+    console.log(
+      `✓ ${name}@${version} is released — repos accept it from @inixiative/config@${ownVersion()}`,
+    );
+  process.exit(stopped ? 1 : 0);
+}
 
 const report = (findings: Finding[]): number => {
   for (const finding of findings) {
@@ -965,7 +991,7 @@ if (command === 'train') {
     effect(`publish ${entry.name}@${version} to npm (npm has ${remote ?? 'none'})`, true, () => {
       console.log(`publishing ${entry.name}@${version} (npm has ${remote ?? 'none'})`);
       if (!publishToNpm(checkout, entry)) throw new Abort(`publish failed for ${entry.name}`);
-      if (!servedByRegistry(entry.name, version)) {
+      if (!waitUntilServedByRegistry(entry.name, version)) {
         throw new Abort(`npm accepted ${entry.name}@${version} but the registry does not serve it`);
       }
       return true;
@@ -973,7 +999,18 @@ if (command === 'train') {
 
   const publishToNpm = (checkout: Checkout, entry: { name: string; path: string }): boolean => {
     if (entry.path === 'package.json') {
-      return spawnSync('npm', ['publish'], { cwd: checkout.dir, stdio: 'inherit' }).status === 0;
+      // `prepublishOnly` is the check that just passed on this tree, then the build: only the build
+      // is left to run.
+      if (
+        checkout.pkg.scripts?.build &&
+        spawnSync('bun', ['run', 'build'], { cwd: checkout.dir, stdio: NON_INTERACTIVE_STDIO })
+          .status !== 0
+      )
+        return false;
+      return (
+        spawnSync('npm', ['publish', '--ignore-scripts'], { cwd: checkout.dir, stdio: 'inherit' })
+          .status === 0
+      );
     }
     const memberDir = join(checkout.dir, dirname(entry.path));
     const out = mkdtempSync(join(tmpdir(), 'inixiative-train-'));
@@ -1195,11 +1232,6 @@ if (command === 'train') {
   });
   const promoted = promoteCandidates(manifest, promotable);
   const bomDirty = recorded.length > 0 || promoted.length > 0;
-  if (bomDirty) {
-    effect('write the candidates and blessings to versions.json', undefined, () =>
-      writeManifest(manifest),
-    );
-  }
 
   const why = {
     opened: 'opened this run',
@@ -1302,7 +1334,7 @@ if (command === 'train') {
       }
     });
     effect(`wait for npm to serve @inixiative/config@${version}`, undefined, () => {
-      if (!servedByRegistry('@inixiative/config', version)) {
+      if (!waitUntilServedByRegistry('@inixiative/config', version)) {
         console.error(
           `✗ npm accepted @inixiative/config@${version} but the registry does not serve it`,
         );
@@ -1364,13 +1396,21 @@ if (command === 'train') {
       console.log(`  ${repoDir} (${branch})`);
   } else if (commandLine.push) {
     const unpushed = new Set<string>();
-    for (const repoDir of committed) {
-      if (spawnSync('git', ['push'], { cwd: repoDir, stdio: NON_INTERACTIVE_STDIO }).status !== 0) {
-        console.error(`✗ push failed in ${repoDir} — the other repos are still pushed`);
-        failed.push(basename(repoDir));
+    const gitInRepo = async (repoDir: string, ...args: string[]): Promise<boolean> => {
+      const [status] = await once(
+        spawn('git', args, { cwd: repoDir, stdio: NON_INTERACTIVE_STDIO }),
+        'exit',
+      );
+      return status === 0;
+    };
+    await Promise.all(
+      [...committed].map(async (repoDir) => {
+        if (await gitInRepo(repoDir, 'push')) return;
         unpushed.add(repoDir);
-      }
-    }
+        failed.push(basename(repoDir));
+        console.error(`✗ push failed in ${repoDir} — the other repos are still pushed`);
+      }),
+    );
     for (const { dir: repoDir, branch, output } of adoptionBranches) {
       for (const ref of output ? [branch, output] : [branch]) {
         const push = spawnSync('git', ['push', '-u', 'origin', ref], {
@@ -1380,9 +1420,11 @@ if (command === 'train') {
         if (push.status !== 0) console.error(`✗ could not push ${ref} in ${repoDir}`);
       }
     }
-    for (const repoDir of moved) {
-      if (unpushed.has(repoDir)) continue;
-      git(repoDir, 'fetch', '--quiet', '--prune', 'origin');
+    const pushed = moved.filter((repoDir) => !unpushed.has(repoDir));
+    await Promise.all(
+      pushed.map((repoDir) => gitInRepo(repoDir, 'fetch', '--quiet', '--prune', 'origin')),
+    );
+    for (const repoDir of pushed) {
       const { local, remote } = superseded(repoDir);
       const gone = new Set<string>();
       for (const branch of remote) {
@@ -1418,40 +1460,14 @@ function currentBranch(cwd: string): string {
   return git(cwd, 'rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
 }
 
-/** An edge or proxy can answer 200 with a page that is not the document. */
-function namesVersion(body: string, version: string): boolean {
-  try {
-    return version in JSON.parse(body).versions;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Whether installs can resolve this version, waiting while npm holds it for processing. It reads the
- * abbreviated document `bun install` resolves from: `npm view` reads the full one, which can name a
- * version minutes before the abbreviated one does.
- */
-function servedByRegistry(name: string, version: string): boolean {
+/** Wait while npm holds a version for processing; false when it still isn't served after 15 min. */
+function waitUntilServedByRegistry(name: string, version: string): boolean {
   const deadline = Date.now() + 15 * 60_000;
-  while (true) {
-    const document = spawnSync(
-      'curl',
-      [
-        '--silent',
-        '--fail',
-        '--max-time',
-        '30',
-        '--header',
-        'Accept: application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*',
-        `https://registry.npmjs.org/${name}`,
-      ],
-      { encoding: 'utf8', maxBuffer: 64 * 2 ** 20 },
-    );
-    if (document.status === 0 && namesVersion(document.stdout, version)) return true;
+  while (!isServedByRegistry(name, version)) {
     if (Date.now() >= deadline) return false;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000);
   }
+  return true;
 }
 
 function bumpPatch(version: string): string {
