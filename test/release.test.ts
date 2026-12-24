@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadManifest, ownVersion } from '../src/lib';
-import { isReleased, whyNotReleased } from '../src/release';
+import { isReleased, releaseThroughConductor } from '../src/release';
 
 /**
  * A Foundry whose conductor starts a run when asked. `polls` says how each poll finds the newest
@@ -32,13 +32,25 @@ const foundry = (polls: (Run | (() => Run))[], starts: Record<string, string>[])
   ) => {
     if (init?.method === 'POST') return Response.json({ run: starts[started++] });
     const poll = polls[Math.min(polled++, polls.length - 1)];
-    const latest = typeof poll === 'function' ? poll() : poll;
-    return Response.json({ schedules: [{ schedule: { id: 'release-train' }, latest }] });
+    const { outcome, ...latest } = typeof poll === 'function' ? poll() : poll;
+    const { threadId } = latest;
+    // As Foundry answers when a start was refused because this run is going.
+    const health = [
+      { threadId, outcome: 'skipped' },
+      { threadId, outcome },
+    ];
+    const conductor = { schedule: { id: 'release-train' }, health, latest };
+    return Response.json({ schedules: [conductor] });
   }) as typeof fetch);
   return { started: () => started, [Symbol.dispose]: () => calls.mockRestore() };
 };
 const old: Run = { threadId: 'old', outcome: 'clean' };
-const release = () => whyNotReleased(() => out, { pollMs: 1, lockPath: join(home, 'train.lock') });
+const release = () =>
+  releaseThroughConductor(() => out, {
+    pollMs: 1,
+    restartMs: 20,
+    lockPath: join(home, 'train.lock'),
+  });
 
 describe('release', () => {
   test('starts nothing when the version is already out', async () => {
@@ -89,23 +101,34 @@ describe('release', () => {
     expect(conductor.started()).toBe(1);
   });
 
-  test('tries again when another session started a run first', async () => {
+  test("another session's run, begun since, answers for this release too", async () => {
     using conductor = foundry(
       [
         old,
-        old,
+        { threadId: 'other', outcome: 'working' },
+        { threadId: 'other', outcome: 'asked', text: 'signet fails its check' },
+      ],
+      [{ outcome: 'skipped', threadId: 'other' }],
+    );
+    expect(await release()).toBe("the conductor's run ended (asked): signet fails its check");
+    expect(conductor.started()).toBe(1);
+  });
+
+  test('waits while Foundry restarts', async () => {
+    using _ = foundry(
+      [
+        { threadId: 'other', outcome: 'working' },
+        () => {
+          throw new Error('refused');
+        },
         () => {
           out = true;
-          return { threadId: 'mine', outcome: 'working' };
+          return { threadId: 'other', outcome: 'working' };
         },
       ],
-      [
-        { outcome: 'skipped', threadId: 'other' },
-        { outcome: 'started', threadId: 'mine' },
-      ],
+      [],
     );
     expect(await release()).toBeNull();
-    expect(conductor.started()).toBe(2);
   });
 
   test('starts nothing while a train outlives the run that started it', async () => {

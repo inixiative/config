@@ -15,22 +15,32 @@ const askFoundry = async <Answer>(path = '', init?: RequestInit): Promise<Answer
   return answer.json() as Promise<Answer>;
 };
 
-const latestRun = async (): Promise<ConductorRun | undefined> => {
+const fetchLatestRun = async (): Promise<ConductorRun | null> => {
   const { schedules: all } = await askFoundry<{
-    schedules: { schedule: { id: string }; latest?: ConductorRun }[];
+    schedules: {
+      schedule: { id: string };
+      health: { threadId?: string; outcome: string }[];
+      latest?: { threadId: string; text?: string };
+    }[];
   }>();
-  return all.find(({ schedule }) => schedule.id === CONDUCTOR)?.latest;
+  const conductor = all.find(({ schedule }) => schedule.id === CONDUCTOR);
+  if (!conductor?.latest) return null;
+  const { threadId, text } = conductor.latest;
+  // A start refused because this run is going is recorded as a skipped run of the same thread.
+  const run = conductor.health.find(
+    (entry) => entry.threadId === threadId && entry.outcome !== 'skipped',
+  );
+  return { threadId, text, outcome: run?.outcome ?? 'clean' };
 };
 
-/** Starts a conductor run; its thread, or null when one was already going. */
-const startRun = async (): Promise<string | null> => {
+/** Starts a conductor run, or nothing when one is already going. */
+const startRun = async (): Promise<void> => {
   const { run, error } = await askFoundry<{
-    run?: { outcome: string; threadId?: string; reason?: string };
+    run?: { outcome: string; reason?: string };
     error?: string;
   }>(`/${CONDUCTOR}/run`, { method: 'POST' });
-  if (run?.outcome === 'skipped') return null;
-  if (run?.outcome === 'started' && run.threadId) return run.threadId;
-  throw new Error(`the conductor did not start: ${error ?? run?.reason}`);
+  if (run?.outcome !== 'started' && run?.outcome !== 'skipped')
+    throw new Error(`the conductor did not start: ${error ?? run?.reason}`);
 };
 
 /**
@@ -42,23 +52,42 @@ export const isReleased = (name: string, version: string, manifest = loadManifes
     (listed) => listed && compare(listed, version) >= 0,
   ) && isServedByRegistry('@inixiative/config', ownVersion());
 
-/**
- * Get a queued release out: start the conductor as soon as it is free, and again after a run that
- * was already going. Null once `released`, or why the run started for it ended without releasing it.
- */
-export const whyNotReleased = async (
-  released: () => boolean,
-  { pollMs = 10_000, lockPath }: { pollMs?: number; lockPath?: string } = {},
-): Promise<string | null> => {
-  let started: string | null = null;
+/** The latest run, asked again while Foundry restarts, which pauses the run and resumes it. */
+const fetchLatestRunAcrossRestart = async (pollMs: number, restartMs: number) => {
+  const deadline = Date.now() + restartMs;
   for (;;) {
-    // Read before `released`, so a run that has ended has already released what it was going to.
-    const run = await latestRun();
-    const working = run?.outcome === 'working' || isTrainRunning(lockPath);
+    try {
+      return await fetchLatestRun();
+    } catch (error) {
+      if (Date.now() >= deadline) throw error;
+      await sleep(pollMs);
+    }
+  }
+};
+
+/**
+ * Get a queued release out: start the conductor as soon as it is free. Null once `released`, or why
+ * the first run that began after this call ended without releasing it, whoever started that run.
+ */
+export const releaseThroughConductor = async (
+  released: () => boolean,
+  {
+    pollMs = 10_000,
+    restartMs = 15 * 60_000,
+    lockPath,
+  }: { pollMs?: number; restartMs?: number; lockPath?: string } = {},
+): Promise<string | null> => {
+  const before = await fetchLatestRun();
+  let run = before;
+  for (;;) {
+    // Read after `run`, so a run that has ended has already released what it was going to.
     if (released()) return null;
-    if (!working && started && run?.threadId === started)
-      return `the conductor's run ended (${run.outcome}): ${run.text ?? 'it left no message'}`;
-    if (!working) started = await startRun();
+    if (run?.outcome !== 'working' && !isTrainRunning(lockPath)) {
+      if (run && run.threadId !== before?.threadId)
+        return `the conductor's run ended (${run.outcome}): ${run.text ?? 'it left no message'}`;
+      await startRun();
+    }
     await sleep(pollMs);
+    run = await fetchLatestRunAcrossRestart(pollMs, restartMs);
   }
 };

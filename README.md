@@ -275,7 +275,6 @@ dry run: nothing is installed, written, committed, published or pushed
   [dry-run] would commit its package.json files + bun.lock in @inixiative/permissions
   [dry-run] would publish @inixiative/permissions@1.5.0 to npm (npm has 1.4.0)
   ...
-  [dry-run] would write the candidates and blessings to versions.json
 ```
 
 ### Local port allocation (`ports`)

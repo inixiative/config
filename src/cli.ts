@@ -55,7 +55,7 @@ import {
 } from './lib';
 import { type Project, portsFor, projects } from './ports';
 import { isServedByRegistry } from './registry';
-import { isReleased, whyNotReleased } from './release';
+import { isReleased, releaseThroughConductor } from './release';
 import { checkRetiredTerms, writeRetiredTermsBaseline } from './retiredTerms';
 import { checkSeparatedKeys, writeSeparatedKeysBaseline } from './separatedKeys';
 import { inspectStandards, resolveStandardsProfiles, syncStandards } from './standards';
@@ -127,10 +127,10 @@ const lanes: Lane[] = commandLine.lane ? [commandLine.lane] : [...LANES];
 const manifest = loadManifest();
 
 if (command === 'release') {
-  const [, name = '', version = ''] = /^(@?[^@]+)@(.+)$/.exec(positionals[0] ?? '') ?? [];
-  if (!laneOf(manifest, name)) {
+  const [, name = '', version = ''] = /^(@?[^@]+)@(\d.*)$/.exec(positionals[0] ?? '') ?? [];
+  if (!version) {
     console.error(
-      `✗ release takes a package a lane ships and its version, e.g. @inixiative/signet@1.2.3; got ${positionals[0] ?? 'nothing'}`,
+      `✗ release takes a package and its version, e.g. @inixiative/signet@1.2.3; got ${positionals[0] ?? 'nothing'}`,
     );
     process.exit(2);
   }
@@ -138,7 +138,7 @@ if (command === 'release') {
     console.error(`✗ run release from the config clone the train runs from, not ${packageRoot}`);
     process.exit(2);
   }
-  const stopped = await whyNotReleased(() => isReleased(name, version)).catch(
+  const stopped = await releaseThroughConductor(() => isReleased(name, version)).catch(
     (error: Error) => error.message,
   );
   if (stopped) console.error(`✗ ${name}@${version} is not released: ${stopped}`);
@@ -991,7 +991,7 @@ if (command === 'train') {
     effect(`publish ${entry.name}@${version} to npm (npm has ${remote ?? 'none'})`, true, () => {
       console.log(`publishing ${entry.name}@${version} (npm has ${remote ?? 'none'})`);
       if (!publishToNpm(checkout, entry)) throw new Abort(`publish failed for ${entry.name}`);
-      if (!servedByRegistry(entry.name, version)) {
+      if (!waitUntilServedByRegistry(entry.name, version)) {
         throw new Abort(`npm accepted ${entry.name}@${version} but the registry does not serve it`);
       }
       return true;
@@ -1232,11 +1232,6 @@ if (command === 'train') {
   });
   const promoted = promoteCandidates(manifest, promotable);
   const bomDirty = recorded.length > 0 || promoted.length > 0;
-  if (bomDirty) {
-    effect('write the candidates and blessings to versions.json', undefined, () =>
-      writeManifest(manifest),
-    );
-  }
 
   const why = {
     opened: 'opened this run',
@@ -1339,7 +1334,7 @@ if (command === 'train') {
       }
     });
     effect(`wait for npm to serve @inixiative/config@${version}`, undefined, () => {
-      if (!servedByRegistry('@inixiative/config', version)) {
+      if (!waitUntilServedByRegistry('@inixiative/config', version)) {
         console.error(
           `✗ npm accepted @inixiative/config@${version} but the registry does not serve it`,
         );
@@ -1466,7 +1461,7 @@ function currentBranch(cwd: string): string {
 }
 
 /** Wait while npm holds a version for processing; false when it still isn't served after 15 min. */
-function servedByRegistry(name: string, version: string): boolean {
+function waitUntilServedByRegistry(name: string, version: string): boolean {
   const deadline = Date.now() + 15 * 60_000;
   while (!isServedByRegistry(name, version)) {
     if (Date.now() >= deadline) return false;
