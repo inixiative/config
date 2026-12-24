@@ -13,13 +13,13 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.327",
+    "@inixiative/config": "0.5.328",
     "@inixiative/globals": "0.1.1",
     "@inixiative/field-map": "0.4.0",
     "@inixiative/json-rules": "4.15.8",
     "@inixiative/permissions": "1.5.1",
     "@inixiative/transitions": "0.11.1",
-    "@inixiative/rules-builder": "0.42.4",
+    "@inixiative/rules-builder": "0.42.5",
     "@inixiative/prisma-map": "0.4.1",
     "@inixiative/atlas": "0.6.0",
     "@inixiative/gloss": "0.1.1",
@@ -45,5 +45,8 @@
       ]
     }
   },
-  "holds": {}
+  "holds": {},
+  "candidates": {
+    "@inixiative/field-map": "0.4.1"
+  }
 }
