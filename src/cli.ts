@@ -55,7 +55,7 @@ import {
 } from './lib';
 import { type Project, portsFor, projects } from './ports';
 import { isServedByRegistry } from './registry';
-import { whyNotReleased } from './release';
+import { isReleased, whyNotReleased } from './release';
 import { checkRetiredTerms, writeRetiredTermsBaseline } from './retiredTerms';
 import { checkSeparatedKeys, writeSeparatedKeysBaseline } from './separatedKeys';
 import { inspectStandards, resolveStandardsProfiles, syncStandards } from './standards';
@@ -134,9 +134,18 @@ if (command === 'release') {
     );
     process.exit(2);
   }
-  const stopped = await whyNotReleased(name, version).catch((error: Error) => error.message);
-  if (stopped) console.error(`✗ ${name}@${version} is not on npm: ${stopped}`);
-  else console.log(`✓ ${name}@${version} is on npm`);
+  if (!isConfigCheckout(packageRoot)) {
+    console.error(`✗ run release from the config clone the train runs from, not ${packageRoot}`);
+    process.exit(2);
+  }
+  const stopped = await whyNotReleased(() => isReleased(name, version)).catch(
+    (error: Error) => error.message,
+  );
+  if (stopped) console.error(`✗ ${name}@${version} is not released: ${stopped}`);
+  else
+    console.log(
+      `✓ ${name}@${version} is released — repos accept it from @inixiative/config@${ownVersion()}`,
+    );
   process.exit(stopped ? 1 : 0);
 }
 

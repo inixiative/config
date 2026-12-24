@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import { isTrainRunning } from './lib';
+import { blessedVersions, compare, isTrainRunning, loadManifest, ownVersion } from './lib';
 import { portsFor } from './ports';
 import { isServedByRegistry } from './registry';
 
@@ -34,21 +34,28 @@ const startRun = async (): Promise<string | null> => {
 };
 
 /**
- * Get a queued release onto npm: start the conductor as soon as it is free, and again after a run
- * that was already going. Null once npm serves the version, or why the run started for it ended
- * without publishing it.
+ * Whether repos can move onto this version: the config npm serves lists it, blessed or a candidate.
+ * npm serving the package alone is not enough, since `check` refuses a version config doesn't list.
+ */
+export const isReleased = (name: string, version: string, manifest = loadManifest()): boolean =>
+  [blessedVersions(manifest)[name], manifest.candidates?.[name]].some(
+    (listed) => listed && compare(listed, version) >= 0,
+  ) && isServedByRegistry('@inixiative/config', ownVersion());
+
+/**
+ * Get a queued release out: start the conductor as soon as it is free, and again after a run that
+ * was already going. Null once `released`, or why the run started for it ended without releasing it.
  */
 export const whyNotReleased = async (
-  name: string,
-  version: string,
+  released: () => boolean,
   { pollMs = 10_000, lockPath }: { pollMs?: number; lockPath?: string } = {},
 ): Promise<string | null> => {
   let started: string | null = null;
   for (;;) {
-    // Read before npm, so a run that has ended has already published what it was going to.
+    // Read before `released`, so a run that has ended has already released what it was going to.
     const run = await latestRun();
     const working = run?.outcome === 'working' || isTrainRunning(lockPath);
-    if (isServedByRegistry(name, version)) return null;
+    if (released()) return null;
     if (!working && started && run?.threadId === started)
       return `the conductor's run ended (${run.outcome}): ${run.text ?? 'it left no message'}`;
     if (!working) started = await startRun();

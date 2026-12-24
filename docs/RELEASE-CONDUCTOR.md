@@ -11,7 +11,7 @@ A lane session stops at "merged, row written". It:
 - merges its own package change, with the version bump, once its check is green (its lane's merge rules still apply);
 - opens a config PR when the release needs one (a new package, a lane change, a hold) and leaves it open;
 - adds a row to `~/code/inixiative/RELEASE-QUEUE.md` saying what, why and what it needs;
-- runs `bun ~/code/inixiative/config/src/cli.ts release <package>@<version>` as a background command. It starts the conductor, or waits for the run in progress and starts the next, and ends when npm serves the version. If the conductor's run ends without publishing it, the command fails with the conductor's last message, which is the session's alert. The session then fixes what is its own to fix, updates its row, and runs the command again.
+- runs `bun ~/code/inixiative/config/src/cli.ts release <package>@<version>` as a background command. It starts the conductor, or waits for the run in progress and starts the next, and ends when npm serves a config that lists the version, which is when another repo's check accepts it. If the conductor's run ends without that, the command fails with the conductor's last message, which is the session's alert. The session then fixes what is its own to fix, updates its row, and runs the command again.
 
 Why (Aron, 2026-12-24, R-2026-12-24-15): "I would like these things to sort of fire off as soon as they're ready, and then keep queuing and keep firing off." A package merged seconds after a run had looked at the queue waited three hours for a job of a few minutes.
 

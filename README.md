@@ -256,7 +256,7 @@ Versions at or above `below` still publish when ahead of npm, but `train` never 
 
 Pass `--lane=primitives` or `--lane=agentic` to restrict either command to one release lane; omit `--lane` to run `primitives` then `agentic`.
 
-`inixiative-config release <package>@<version>` gets a merged, queued release onto npm without running `train` yourself: it starts the [release conductor](docs/RELEASE-CONDUCTOR.md) as soon as it is free, waits until npm serves the version, and exits `1` with the conductor's last message if the run ends without publishing it.
+`inixiative-config release <package>@<version>` gets a merged, queued release out without running `train` yourself: it starts the [release conductor](docs/RELEASE-CONDUCTOR.md) as soon as it is free, waits until npm serves a config that lists the version, and exits `1` with the conductor's last message if the run ends without that. Run it from the config clone the train runs from.
 
 - **`scan [root]`:** Discovers every lane package and consumer checkout under `root` (skipping linked git worktrees), fetches `origin`, warns on non-default branches and unmerged `origin/claude/*` branches, and runs `check`'s manifest inspection on each checkout, exiting `1` if any checkout drifted, is behind `origin`, or is missing or ambiguous.
 - **`train [root]`:** Runs the dependency-ordered release cascade from a git checkout of `inixiative/config` (`bun src/cli.ts train ...`):

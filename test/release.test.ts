@@ -2,29 +2,24 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { whyNotReleased } from '../src/release';
+import { loadManifest, ownVersion } from '../src/lib';
+import { isReleased, whyNotReleased } from '../src/release';
 
 /**
- * A Foundry whose conductor starts a run when asked. `script` says how each poll finds the newest
- * run; npm serves 9.9.9 once the `served` file exists.
+ * A Foundry whose conductor starts a run when asked. `polls` says how each poll finds the newest
+ * run; the version is out once a poll sets `out`.
  */
 let home: string;
+let out: boolean;
 const { PATH } = process.env;
 beforeEach(() => {
+  out = false;
   home = mkdtempSync(join(tmpdir(), 'inixiative-release-'));
-  writeFileSync(
-    join(home, 'curl'),
-    `#!/bin/sh\n[ -f "${home}/served" ] && printf '{"versions":{"9.9.9":{}}}' || exit 22\n`,
-  );
-  chmodSync(join(home, 'curl'), 0o755);
-  process.env.PATH = `${home}:${PATH}`;
 });
 afterEach(() => {
   process.env.PATH = PATH;
   rmSync(home, { recursive: true, force: true });
 });
-
-const serve = () => writeFileSync(join(home, 'served'), '');
 
 type Run = { threadId: string; outcome: string; text?: string };
 /** `polls[i]` is the newest run at poll i, the last one from then on; `starts` answer each start. */
@@ -43,24 +38,23 @@ const foundry = (polls: (Run | (() => Run))[], starts: Record<string, string>[])
   return { started: () => started, [Symbol.dispose]: () => calls.mockRestore() };
 };
 const old: Run = { threadId: 'old', outcome: 'clean' };
-const release = () =>
-  whyNotReleased('@inixiative/signet', '9.9.9', { pollMs: 1, lockPath: join(home, 'train.lock') });
+const release = () => whyNotReleased(() => out, { pollMs: 1, lockPath: join(home, 'train.lock') });
 
 describe('release', () => {
-  test('starts nothing when npm already serves the version', async () => {
-    serve();
+  test('starts nothing when the version is already out', async () => {
+    out = true;
     using conductor = foundry([old], []);
     expect(await release()).toBeNull();
     expect(conductor.started()).toBe(0);
   });
 
-  test('starts the conductor at once and ends when npm serves the version', async () => {
+  test('starts the conductor at once and ends when the version is out', async () => {
     using conductor = foundry(
       [
         old,
         { threadId: 'mine', outcome: 'working' },
         () => {
-          serve();
+          out = true;
           return { threadId: 'mine', outcome: 'working' };
         },
       ],
@@ -76,7 +70,7 @@ describe('release', () => {
         { threadId: 'other', outcome: 'working' },
         { threadId: 'other', outcome: 'clean' },
         () => {
-          serve();
+          out = true;
           return { threadId: 'mine', outcome: 'working' };
         },
       ],
@@ -101,7 +95,7 @@ describe('release', () => {
         old,
         old,
         () => {
-          serve();
+          out = true;
           return { threadId: 'mine', outcome: 'working' };
         },
       ],
@@ -123,7 +117,7 @@ describe('release', () => {
       [
         old,
         () => {
-          serve();
+          out = true;
           return old;
         },
       ],
@@ -142,4 +136,24 @@ describe('release', () => {
     using _ = foundry([old], [{ outcome: 'failed', reason: 'no login' }]);
     await expect(release()).rejects.toThrow('the conductor did not start: no login');
   });
+});
+
+test('a version is released once the config npm serves lists it', () => {
+  const npmServes = (version: string) => {
+    writeFileSync(join(home, 'curl'), `#!/bin/sh\nprintf '{"versions":{"${version}":{}}}'\n`);
+    chmodSync(join(home, 'curl'), 0o755);
+    process.env.PATH = `${home}:${PATH}`;
+  };
+  const signet = '@inixiative/signet';
+  const listed = (agentic: string, candidate?: string) => ({
+    ...loadManifest(),
+    agentic: { [signet]: agentic },
+    candidates: candidate ? { [signet]: candidate } : undefined,
+  });
+  npmServes(ownVersion());
+  expect(isReleased(signet, '1.2.0', listed('1.1.0'))).toBe(false);
+  expect(isReleased(signet, '1.2.0', listed('1.1.0', '1.2.0'))).toBe(true);
+  expect(isReleased(signet, '1.2.0', listed('1.3.0'))).toBe(true);
+  npmServes('0.0.1');
+  expect(isReleased(signet, '1.2.0', listed('1.2.0'))).toBe(false);
 });
