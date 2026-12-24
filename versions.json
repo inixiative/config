@@ -13,9 +13,9 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.324",
+    "@inixiative/config": "0.5.325",
     "@inixiative/globals": "0.1.1",
-    "@inixiative/field-map": "0.3.0",
+    "@inixiative/field-map": "0.4.0",
     "@inixiative/json-rules": "4.15.7",
     "@inixiative/permissions": "1.5.1",
     "@inixiative/transitions": "0.11.1",
@@ -45,8 +45,5 @@
       ]
     }
   },
-  "holds": {},
-  "candidates": {
-    "@inixiative/field-map": "0.4.0"
-  }
+  "holds": {}
 }
