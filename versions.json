@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.318",
+    "@inixiative/config": "0.5.319",
     "@inixiative/globals": "0.1.0",
     "@inixiative/field-map": "0.3.0",
     "@inixiative/json-rules": "4.15.5",
@@ -47,7 +47,7 @@
   },
   "holds": {},
   "candidates": {
-    "@inixiative/agent-session": "0.31.3",
+    "@inixiative/agent-session": "0.31.4",
     "@inixiative/json-rules": "4.15.6"
   }
 }
