@@ -1458,6 +1458,12 @@ export const acquireTrainLock = (
   }
 };
 
+/** Whether a train holds this machine's lock; one killed without releasing it does not. */
+export const isTrainRunning = (path = trainLockPath()): boolean => {
+  const contents = readOrNull(path);
+  return contents !== null && staleness(contents, parseLock(contents)) === null;
+};
+
 /** Release the lock however the train ends: normal exit, failure, or SIGINT/SIGTERM/SIGHUP. */
 export const holdTrainLock = (release: () => void): void => {
   process.on('exit', release);

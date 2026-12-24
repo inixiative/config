@@ -1,0 +1,145 @@
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { whyNotReleased } from '../src/release';
+
+/**
+ * A Foundry whose conductor starts a run when asked. `script` says how each poll finds the newest
+ * run; npm serves 9.9.9 once the `served` file exists.
+ */
+let home: string;
+const { PATH } = process.env;
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'inixiative-release-'));
+  writeFileSync(
+    join(home, 'curl'),
+    `#!/bin/sh\n[ -f "${home}/served" ] && printf '{"versions":{"9.9.9":{}}}' || exit 22\n`,
+  );
+  chmodSync(join(home, 'curl'), 0o755);
+  process.env.PATH = `${home}:${PATH}`;
+});
+afterEach(() => {
+  process.env.PATH = PATH;
+  rmSync(home, { recursive: true, force: true });
+});
+
+const serve = () => writeFileSync(join(home, 'served'), '');
+
+type Run = { threadId: string; outcome: string; text?: string };
+/** `polls[i]` is the newest run at poll i, the last one from then on; `starts` answer each start. */
+const foundry = (polls: (Run | (() => Run))[], starts: Record<string, string>[]) => {
+  let polled = 0;
+  let started = 0;
+  const calls = spyOn(globalThis, 'fetch').mockImplementation((async (
+    _url: string,
+    init?: RequestInit,
+  ) => {
+    if (init?.method === 'POST') return Response.json({ run: starts[started++] });
+    const poll = polls[Math.min(polled++, polls.length - 1)];
+    const latest = typeof poll === 'function' ? poll() : poll;
+    return Response.json({ schedules: [{ schedule: { id: 'release-train' }, latest }] });
+  }) as typeof fetch);
+  return { started: () => started, [Symbol.dispose]: () => calls.mockRestore() };
+};
+const old: Run = { threadId: 'old', outcome: 'clean' };
+const release = () =>
+  whyNotReleased('@inixiative/signet', '9.9.9', { pollMs: 1, lockPath: join(home, 'train.lock') });
+
+describe('release', () => {
+  test('starts nothing when npm already serves the version', async () => {
+    serve();
+    using conductor = foundry([old], []);
+    expect(await release()).toBeNull();
+    expect(conductor.started()).toBe(0);
+  });
+
+  test('starts the conductor at once and ends when npm serves the version', async () => {
+    using conductor = foundry(
+      [
+        old,
+        { threadId: 'mine', outcome: 'working' },
+        () => {
+          serve();
+          return { threadId: 'mine', outcome: 'working' };
+        },
+      ],
+      [{ outcome: 'started', threadId: 'mine' }],
+    );
+    expect(await release()).toBeNull();
+    expect(conductor.started()).toBe(1);
+  });
+
+  test('starts the next run when one already going ends without the version', async () => {
+    using conductor = foundry(
+      [
+        { threadId: 'other', outcome: 'working' },
+        { threadId: 'other', outcome: 'clean' },
+        () => {
+          serve();
+          return { threadId: 'mine', outcome: 'working' };
+        },
+      ],
+      [{ outcome: 'started', threadId: 'mine' }],
+    );
+    expect(await release()).toBeNull();
+    expect(conductor.started()).toBe(1);
+  });
+
+  test("ends with the conductor's reason when its own run ends without the version", async () => {
+    using conductor = foundry(
+      [old, { threadId: 'mine', outcome: 'asked', text: 'signet fails its check' }],
+      [{ outcome: 'started', threadId: 'mine' }],
+    );
+    expect(await release()).toBe("the conductor's run ended (asked): signet fails its check");
+    expect(conductor.started()).toBe(1);
+  });
+
+  test('tries again when another session started a run first', async () => {
+    using conductor = foundry(
+      [
+        old,
+        old,
+        () => {
+          serve();
+          return { threadId: 'mine', outcome: 'working' };
+        },
+      ],
+      [
+        { outcome: 'skipped', threadId: 'other' },
+        { outcome: 'started', threadId: 'mine' },
+      ],
+    );
+    expect(await release()).toBeNull();
+    expect(conductor.started()).toBe(2);
+  });
+
+  test('starts nothing while a train outlives the run that started it', async () => {
+    writeFileSync(
+      join(home, 'train.lock'),
+      JSON.stringify({ pid: process.pid, hostname: hostname(), processStart: null }),
+    );
+    using conductor = foundry(
+      [
+        old,
+        () => {
+          serve();
+          return old;
+        },
+      ],
+      [],
+    );
+    expect(await release()).toBeNull();
+    expect(conductor.started()).toBe(0);
+  });
+
+  test('says so when Foundry is off or refuses', async () => {
+    const off = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('refused'));
+    await expect(release()).rejects.toThrow(
+      "isn't answering at http://localhost:4500/api/schedules",
+    );
+    off.mockRestore();
+    using _ = foundry([old], [{ outcome: 'failed', reason: 'no login' }]);
+    await expect(release()).rejects.toThrow('the conductor did not start: no login');
+  });
+});
