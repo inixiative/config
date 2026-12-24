@@ -337,6 +337,10 @@ jobs:
 
 `lib-ci.yml` pins Bun from `.bun-version`, optionally caches a path via `cache-path` and `cache-key` inputs, installs with `bun install --frozen-lockfile`, runs `bunx inixiative-config check .`, and runs `bun run check`.
 
+## Contributing
+
+Contributions are welcome. Read the [contributing guide](https://github.com/inixiative/.github/blob/main/CONTRIBUTING.md) before you open a pull request. Aron Greenspan and the inixiative project own all inixiative work, and merged contributions become theirs under the contributor agreement.
+
 ## License
 
 MIT licensed. Bundled fonts under `theme/fonts/` are licensed under SIL OFL 1.1; see [`theme/fonts/LICENSES.md`](./theme/fonts/LICENSES.md).
