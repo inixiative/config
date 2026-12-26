@@ -45,7 +45,20 @@
       ]
     }
   },
-  "holds": {},
+  "holds": {
+    "@inixiative/agent-session": {
+      "below": "0.36.0",
+      "reason": "0.36.0 drops the handed-out Claude/Codex AgentLogin paths and adds Antigravity renewal for Kingdom's ephemeral boxes; its owner asked that oracle and chorus not adopt it before the coordinated Kingdom rollout",
+      "until": "Kingdom's feat/antigravity-through-kingdom rollout (T3 ced88beb), which must land before oracle, chorus or any consumer adopts it",
+      "owner": "T3 ced88beb"
+    },
+    "@inixiative/integrations": {
+      "below": "0.16.0",
+      "reason": "0.16.0 routes Antigravity (gemini) subscription runs through the Kingdom gateway and removes releaseSubscription for gemini; prod Kingdom does not serve that gateway yet",
+      "until": "Kingdom's feat/antigravity-through-kingdom rollout (T3 ced88beb), which must land before oracle, chorus or any consumer adopts it",
+      "owner": "T3 ced88beb"
+    }
+  },
   "candidates": {
     "@inixiative/agent-session": "0.35.1",
     "@inixiative/archive": "0.38.6"
