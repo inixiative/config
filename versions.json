@@ -13,13 +13,13 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.346",
+    "@inixiative/config": "0.5.347",
     "@inixiative/globals": "0.1.1",
     "@inixiative/field-map": "0.4.1",
     "@inixiative/json-rules": "4.16.4",
     "@inixiative/permissions": "1.5.1",
     "@inixiative/transitions": "0.11.1",
-    "@inixiative/rules-builder": "0.42.6",
+    "@inixiative/rules-builder": "0.42.7",
     "@inixiative/prisma-map": "0.4.1",
     "@inixiative/atlas": "0.6.0",
     "@inixiative/gloss": "0.1.1",
@@ -50,6 +50,7 @@
     "@inixiative/agent-session": "0.35.1",
     "@inixiative/integrations": "0.15.2",
     "@inixiative/signet": "0.38.3",
-    "@inixiative/archive": "0.38.4"
+    "@inixiative/archive": "0.38.4",
+    "@inixiative/json-rules": "4.17.0"
   }
 }
