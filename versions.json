@@ -13,10 +13,10 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.347",
+    "@inixiative/config": "0.5.348",
     "@inixiative/globals": "0.1.1",
     "@inixiative/field-map": "0.4.1",
-    "@inixiative/json-rules": "4.16.4",
+    "@inixiative/json-rules": "4.17.0",
     "@inixiative/permissions": "1.5.1",
     "@inixiative/transitions": "0.11.1",
     "@inixiative/rules-builder": "0.42.7",
@@ -28,8 +28,8 @@
     "@inixiative/prisma-raw-where": "0.2.2"
   },
   "agentic": {
-    "@inixiative/signet": "0.38.2",
-    "@inixiative/integrations": "0.13.1",
+    "@inixiative/signet": "0.38.3",
+    "@inixiative/integrations": "0.15.2",
     "@inixiative/infra": "0.4.1",
     "@inixiative/kcp": "0.4.0",
     "@inixiative/archive": "0.38.2",
@@ -48,9 +48,6 @@
   "holds": {},
   "candidates": {
     "@inixiative/agent-session": "0.35.1",
-    "@inixiative/integrations": "0.15.2",
-    "@inixiative/signet": "0.38.3",
-    "@inixiative/archive": "0.38.4",
-    "@inixiative/json-rules": "4.17.0"
+    "@inixiative/archive": "0.38.5"
   }
 }
