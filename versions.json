@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.341",
+    "@inixiative/config": "0.5.342",
     "@inixiative/globals": "0.1.1",
     "@inixiative/field-map": "0.4.1",
     "@inixiative/json-rules": "4.16.4",
@@ -35,8 +35,8 @@
     "@inixiative/archive": "0.38.2",
     "@inixiative/agent-session": "0.33.0",
     "@inixiative/foundry-core": "0.5.27",
-    "@inixiative/foundry": "0.5.31",
-    "@inixiative/foundry-acp": "0.1.17"
+    "@inixiative/foundry": "0.5.32",
+    "@inixiative/foundry-acp": "0.1.18"
   },
   "consumers": {
     "inixiative/oracle": {
