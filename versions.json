@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.358",
+    "@inixiative/config": "0.5.359",
     "@inixiative/globals": "0.1.1",
     "@inixiative/field-map": "0.4.1",
     "@inixiative/json-rules": "4.17.0",
@@ -33,10 +33,10 @@
     "@inixiative/infra": "0.4.1",
     "@inixiative/kcp": "0.4.0",
     "@inixiative/archive": "0.38.8",
-    "@inixiative/agent-session": "0.38.0",
-    "@inixiative/foundry-core": "0.5.28",
-    "@inixiative/foundry": "0.5.35",
-    "@inixiative/foundry-acp": "0.1.20"
+    "@inixiative/agent-session": "0.38.1",
+    "@inixiative/foundry-core": "0.5.29",
+    "@inixiative/foundry": "0.5.36",
+    "@inixiative/foundry-acp": "0.1.21"
   },
   "consumers": {
     "inixiative/oracle": {
@@ -45,8 +45,5 @@
       ]
     }
   },
-  "holds": {},
-  "candidates": {
-    "@inixiative/agent-session": "0.38.1"
-  }
+  "holds": {}
 }
