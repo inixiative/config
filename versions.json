@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.353",
+    "@inixiative/config": "0.5.354",
     "@inixiative/globals": "0.1.1",
     "@inixiative/field-map": "0.4.1",
     "@inixiative/json-rules": "4.17.0",
@@ -29,12 +29,12 @@
   },
   "agentic": {
     "@inixiative/signet": "0.38.3",
-    "@inixiative/integrations": "0.16.0",
+    "@inixiative/integrations": "0.17.0",
     "@inixiative/infra": "0.4.1",
     "@inixiative/kcp": "0.4.0",
-    "@inixiative/archive": "0.38.6",
-    "@inixiative/agent-session": "0.36.0",
-    "@inixiative/foundry-core": "0.5.27",
+    "@inixiative/archive": "0.38.7",
+    "@inixiative/agent-session": "0.37.0",
+    "@inixiative/foundry-core": "0.5.28",
     "@inixiative/foundry": "0.5.34",
     "@inixiative/foundry-acp": "0.1.19"
   },
@@ -45,10 +45,5 @@
       ]
     }
   },
-  "holds": {},
-  "candidates": {
-    "@inixiative/agent-session": "0.37.0",
-    "@inixiative/archive": "0.38.7",
-    "@inixiative/integrations": "0.17.0"
-  }
+  "holds": {}
 }
