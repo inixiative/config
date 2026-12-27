@@ -28,6 +28,7 @@
     "@inixiative/prisma-raw-where": "0.2.2"
   },
   "agentic": {
+    "@inixiative/secret-scratch": "0.1.0",
     "@inixiative/signet": "0.38.5",
     "@inixiative/integrations": "0.18.0",
     "@inixiative/infra": "0.4.1",
