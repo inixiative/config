@@ -67,7 +67,12 @@ const agenticRoot = (): string => {
   });
   repo(join(root, 'infra'), { 'package.json': pkg('@inixiative/infra') });
   repo(join(root, 'archive'), { 'package.json': pkg('@inixiative/archive') });
-  repo(join(root, 'agent-session'), { 'package.json': pkg('@inixiative/agent-session') });
+  repo(join(root, 'secret-scratch'), { 'package.json': pkg('@inixiative/secret-scratch') });
+  repo(join(root, 'agent-session'), {
+    'package.json': pkg('@inixiative/agent-session', {
+      dependencies: { '@inixiative/secret-scratch': `^${next('@inixiative/secret-scratch')}` },
+    }),
+  });
   repo(join(root, 'foundry'), {
     'package.json': {
       name: '@inixiative/foundry-monorepo',
@@ -152,6 +157,7 @@ describe('train --dry-run', () => {
       'integrations',
       'infra',
       'archive',
+      'secret-scratch',
       'agent-session',
       'foundry',
       'kingdom',
