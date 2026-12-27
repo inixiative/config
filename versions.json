@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.360",
+    "@inixiative/config": "0.5.361",
     "@inixiative/globals": "0.1.1",
     "@inixiative/field-map": "0.4.1",
     "@inixiative/json-rules": "4.17.0",
@@ -28,7 +28,7 @@
     "@inixiative/prisma-raw-where": "0.2.2"
   },
   "agentic": {
-    "@inixiative/signet": "0.38.4",
+    "@inixiative/signet": "0.38.5",
     "@inixiative/integrations": "0.18.0",
     "@inixiative/infra": "0.4.1",
     "@inixiative/kcp": "0.4.0",
