@@ -1,13 +1,35 @@
 ---
 name: review-subtractor
-description: Part 2 of the `adversarials` 5-pass review suite. Use whenever asked to run "adversarials", before coding (on a 10-line prose/diagram plan), before merge (on the full outgoing diff), and after every architectural or refactor round before pushing. Operates under an explicit 30-50% deletion mandate to collapse excess surface area into existing primitives, sweep stale/superseded plumbing across the whole touched subsystem, and reassess whether every surviving part still needs to exist.
+description: Architectural subtractor review. Default per-PR mode (`R-2026-12-29-03`): one cheap diff-only pass on `claude-fable-5-2` (`effort: low`) in parallel with `review-adversarial`, answering 3 blunt questions (`[CUT]` / `[ESCALATE]`, max 4 findings, never looped). Full-subsystem mode: periodic audits, pre-coding plans, or explicit requests under a 30-50% deletion mandate.
 ---
 
 # Architectural Subtractor Review
 
 ## Why
 
-Iterative coding and review rounds naturally accrete locally reasonable layers — a wrapper here, a fallback there, an extra route or flag to patch an earlier turn — and architectural refactors routinely wire up a new invariant while leaving old plumbing alive beside it. Bug-hunting (`review-adversarial`) and line-level deduping (`review-dedupe`) rarely delete whole layers. Code is read 10×–50× more than it is written, so an explicit deletion pass is required to keep surface area small and honest (`docs/standards/GREAT_PROGRAMMER.md`).
+Iterative coding and review rounds naturally accrete locally reasonable layers — a wrapper here, a fallback there, an extra route or flag to patch an earlier turn — and architectural refactors routinely wire up a new invariant while leaving old plumbing alive beside it. Bug-hunting (`review-adversarial`) and line-level deduping (`review-dedupe`) rarely delete whole layers; bug-hunting often *hardens* bad shapes instead of deleting them. Code is read 10×–50× more than it is written, so an explicit subtraction pass is required to keep surface area small and honest (`docs/standards/GREAT_PROGRAMMER.md`).
+
+## Default Per-PR Mode — Cheap Diff-Only Pass (`R-2026-12-29-03`)
+
+Run **once per non-trivial PR in parallel with `review-adversarial`** on **`claude-fable-5-2` (`effort: low`)**, never looped.
+
+### Scope & Dispatch
+- Pass ONLY the task brief and the PR diff (`git diff origin/<default-branch>...HEAD` plus any new/uncommitted files). No multi-turn repo spelunking.
+- Answer ONLY these three questions from the diff:
+  1. **Dead / parallel surface left behind:** Did this diff add a new method, helper, type, or pattern while leaving an old/superseded one alive beside it — or leaving redundant old call-site syntax/casts in touched files that the diff's own changes already made unnecessary?
+  2. **Downstream scraping / hardcoded mapping:** Is anything in this diff parsing names, regexing strings, or maintaining a hardcoded list downstream to reconstruct structure that an upstream layer (e.g., generator input, route/schema definition, or owning library) already knows or could emit directly?
+  3. **Value vs. surface check:** Name the largest new abstraction or widest refactor in the diff. If you deleted it, what real bug or meaningful complexity actually comes back — or is it mostly incomplete polish/churn?
+
+### Output & Handling
+- Output **at most 4 findings**, ordered by impact. If nothing genuinely trips these three questions, output `CLEAN` and list the 1–2 largest things checked and let stand.
+- Tag each finding:
+  - **`[CUT]`** — obvious dead layer or redundant syntax to delete/collapse in the same spot-fix pass as correctness findings (no re-review loop).
+  - **`[ESCALATE]`** — upstream redesign or scope-vs-value call to surface verbatim in 2–3 lines to the human editor when reporting/opening the PR, rather than silently hardening around it.
+- Cite exact file paths and symbol names from the diff. Blunt and concise; no generic advice, no praise, no style nits.
+
+---
+
+## Full-Subsystem Audit Mode (On-Demand / Periodic / Pre-Coding)
 
 **Starting premise:** assume this plan or PR has **30–50% too much surface area** and that any architectural change left superseded plumbing behind. Cut surface area and strip every dead layer without losing required behavior.
 
