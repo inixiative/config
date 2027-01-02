@@ -54,6 +54,7 @@ const agenticRoot = (): string => {
     version: next(name),
     ...extra,
   });
+  repo(join(root, 'daemon'), { 'package.json': pkg('@inixiative/daemon') });
   repo(join(root, 'signet'), { 'package.json': pkg('@inixiative/signet') });
   repo(join(root, 'kcp'), {
     'package.json': pkg('@inixiative/kcp', {
@@ -152,6 +153,7 @@ describe('train --dry-run', () => {
   test('plans the release without installing, writing, committing, publishing or pushing', () => {
     const root = agenticRoot();
     const repos = [
+      'daemon',
       'signet',
       'kcp',
       'integrations',
