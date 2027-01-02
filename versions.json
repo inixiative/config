@@ -20,6 +20,7 @@
     "@inixiative/permissions": "1.5.1",
     "@inixiative/transitions": "0.11.1",
     "@inixiative/rules-builder": "0.43.0",
+    "@inixiative/conditional-form": "0.1.0",
     "@inixiative/prisma-map": "0.4.1",
     "@inixiative/atlas": "0.6.0",
     "@inixiative/gloss": "0.1.1",
