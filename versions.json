@@ -13,7 +13,7 @@
     "@types/bun"
   ],
   "ecosystem": {
-    "@inixiative/config": "0.5.391",
+    "@inixiative/config": "0.5.392",
     "@inixiative/globals": "0.1.1",
     "@inixiative/field-map": "0.4.1",
     "@inixiative/json-rules": "4.20.0",
@@ -31,7 +31,7 @@
     "@inixiative/daemon": "0.1.0",
     "@inixiative/secret-scratch": "0.1.2",
     "@inixiative/signet": "0.38.5",
-    "@inixiative/integrations": "0.21.0",
+    "@inixiative/integrations": "0.22.0",
     "@inixiative/infra": "0.4.1",
     "@inixiative/kcp": "0.6.0",
     "@inixiative/archive": "0.40.0",
